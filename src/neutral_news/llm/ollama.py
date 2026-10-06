@@ -33,17 +33,9 @@ Example: [{{"quote_text": "We will act soon", "speaker": "Amit Shah", "role": "g
 
 Article:
 {article_text}"""
-        try:
-            raw = self._generate(prompt, json_format=True)
-            quotes = json.loads(raw.strip())
-            return quotes if isinstance(quotes, list) else []
-        except Exception as e:
-            print(f"Ollama extraction failed: {e}")
-            return []
+        raw = self._generate(prompt, json_format=True)
+        quotes = json.loads(raw.strip())
+        return quotes if isinstance(quotes, list) else []
 
     def generate_explanation(self, prompt: str) -> str:
-        try:
-            return self._generate(prompt).strip()
-        except Exception as e:
-            print(f"Ollama explanation failed: {e}")
-            return ""
+        return self._generate(prompt).strip()
