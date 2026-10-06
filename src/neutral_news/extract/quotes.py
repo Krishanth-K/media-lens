@@ -15,7 +15,7 @@ from neutral_news.db.articles import (
     insert_quote,
 )
 from neutral_news.extract.constants import ROLE_LABELS
-from neutral_news.llm.gemini import extract_quotes
+from neutral_news.llm import get_llm
 
 VALID_ROLES = set(ROLE_LABELS) | {"other"}
 
@@ -30,7 +30,8 @@ def extract_quotes_from_text(text: str) -> list[dict]:
     if not text or not text.strip():
         return []
 
-    raw_quotes = extract_quotes(text)
+    llm = get_llm(provider_name="ollama")
+    raw_quotes = llm.extract_quotes(text)
 
     validated = []
     for q in raw_quotes:

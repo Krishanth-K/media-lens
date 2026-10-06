@@ -29,7 +29,7 @@ from neutral_news.db.articles import (
     upsert_event_explanation,
 )
 from neutral_news.explain.prompt import build_prompt
-from neutral_news.llm.gemini import generate_explanation
+from neutral_news.llm import get_llm
 
 log = logging.getLogger(__name__)
 
@@ -101,7 +101,8 @@ def explain_event(event_id: str, conn, force: bool = False) -> str | None:
         missing_context=missing_context,
     )
 
-    explanation_text = generate_explanation(prompt)
+    llm = get_llm(provider_name="gemini")
+    explanation_text = llm.generate_explanation(prompt)
     if not explanation_text:
         log.warning("LLM returned empty explanation for event %s.", event_id)
         return None
