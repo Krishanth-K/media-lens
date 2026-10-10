@@ -13,7 +13,11 @@ class OllamaProvider(LLMProvider):
         payload = {
             "model": self.model,
             "prompt": prompt,
-            "stream": False
+            "stream": False,
+            "options": {
+                "num_predict": 4096,
+                "temperature": 0.0
+            }
         }
         if json_format:
             payload["format"] = "json"
@@ -23,18 +27,35 @@ class OllamaProvider(LLMProvider):
         return response.json().get("response", "")
 
     def extract_quotes(self, article_text: str) -> list[dict]:
-        prompt = f"""Extract all direct and indirect quotes from the news article below.
-For each quote, identify the speaker's name and their role.
+        prompt = f"""You are an expert news analyst. Your task is to extract EVERY direct and indirect quote from the provided article.
 
-Role must be exactly one of: {ROLE_LABELS}, other
+Guidelines:
+1. Scan the entire text. Do not stop after the first few quotes.
+2. Look for direct quotes (inside " ") and indirect quotes (phrases like 'stated that...', 'according to...', 'claimed that...').
+3. For every quote, identify the speaker and their role.
+4. Role must be exactly one of: {ROLE_LABELS}, other.
 
-Return ONLY a JSON array. No explanation, no markdown, no code fences.
-Example: [{{"quote_text": "We will act soon", "speaker": "Amit Shah", "role": "government"}}]
+Output Format:
+Return a JSON object with a key "quotes" containing a list of all found quotes.
+No explanation, no markdown, no code fences.
+
+Example:
+{{"quotes": [
+    {{"quote_text": "The economy is growing", "speaker": "Minister X", "role": "government"}},
+    {{"quote_text": "We disagree with the findings", "speaker": "Opposition Y", "role": "opposition"}}
+]}}
 
 Article:
 {article_text}"""
         raw = self._generate(prompt, json_format=True)
-        quotes = json.loads(raw.strip())
+        data = json.loads(raw.strip())
+
+        # Ollama JSON mode often wraps lists in an object
+        if isinstance(data, dict):
+            quotes = data.get("quotes", [])
+        else:
+            quotes = data
+
         return quotes if isinstance(quotes, list) else []
 
     def generate_explanation(self, prompt: str) -> str:

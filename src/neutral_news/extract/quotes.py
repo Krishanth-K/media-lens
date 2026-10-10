@@ -37,9 +37,11 @@ def extract_quotes_from_text(text: str) -> list[dict]:
     for q in raw_quotes:
         if not isinstance(q, dict):
             continue
+
         quote_text = q.get("quote_text", "").strip()
         if not quote_text:
             continue
+
         speaker = q.get("speaker", "").strip() or None
         role = q.get("role", "").strip().lower()
         if role not in VALID_ROLES:
