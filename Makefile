@@ -1,4 +1,4 @@
-.PHONY: help db-up db-down tunnel-up tunnel-down up down init-db run embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui
+.PHONY: help db-up db-down tunnel-up tunnel-down up down init-db run ingest ingest-rss embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui
 
 SRC = src
 
@@ -14,7 +14,7 @@ endif
 # Visualisation defaults (override on the command line)
 METHOD    ?= umap
 OUT       ?= embeddings_map.html
-THRESHOLD ?= 0.40
+THRESHOLD ?= 0.33
 
 # Default target
 help:
@@ -28,6 +28,7 @@ help:
 	@echo "  make init-db        - Initialize Postgres database extensions & schema"
 	@echo "  make view-db [N]    - View recent articles in the database (default: 10)"
 	@echo "  make run            - Run the full pipeline (ingest → scrape → embed → group)"
+	@echo "  make ingest [N]     - Ingest articles from all RSS feeds into database (optional limit: N articles)"
 	@echo "  make embed [N]      - Run embedding step (optional limit: all or N articles)"
 	@echo "  make clear-embed    - Clear article_embeddings table and reset embedding status"
 	@echo "  make extract [N]    - Run entity extraction (optional limit: all or N articles)"
@@ -82,6 +83,12 @@ view-db:
 run:
 	@echo "Running pipeline..."
 	PYTHONPATH=$(SRC) python3 main.py
+
+ingest:
+	@echo "Ingesting articles from all RSS feeds$(if $(LIMIT), (limit=$(LIMIT)),)..."
+	PYTHONPATH=$(SRC) python3 -m neutral_news.ingest.rss --ingest $(if $(LIMIT),--limit $(LIMIT),)
+
+ingest-rss: ingest
 
 embed:
 	@echo "Running embedding step$(if $(LIMIT), (limit=$(LIMIT)),)..."

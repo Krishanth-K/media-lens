@@ -15,10 +15,11 @@ from neutral_news.config import DATABASE_URL
 log = logging.getLogger(__name__)
 
 
-def insert_article(article: dict, conn=None, db_url: str = DATABASE_URL) -> None:
+def insert_article(article: dict, conn=None, db_url: str = DATABASE_URL) -> bool:
     """Insert a single RSS article record into the articles table.
 
     Ignores duplicates based on article_url.
+    Returns True if a new row was inserted, False if it already existed.
     """
     published_at = article.get("published_at") if article.get("published_at") else None
 
@@ -37,10 +38,12 @@ def insert_article(article: dict, conn=None, db_url: str = DATABASE_URL) -> None
     if conn:
         with conn.cursor() as cur:
             cur.execute(query, params)
+            return bool(cur.rowcount and cur.rowcount > 0)
     else:
         with psycopg.connect(db_url) as conn:
             with conn.cursor() as cur:
                 cur.execute(query, params)
+                return bool(cur.rowcount and cur.rowcount > 0)
 
 def insert_entity(
     article_id: str,

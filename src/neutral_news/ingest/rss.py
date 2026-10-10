@@ -143,10 +143,90 @@ def poll_all_feeds(timeout: float = 10.0) -> list[dict]:
     return all_articles
 
 
+def ingest_articles(conn=None, limit: int | None = None) -> int:
+    """Fetch articles from all configured RSS feeds and insert new ones into the database.
+
+    Args:
+        conn: Optional active psycopg connection. If None, connects to DATABASE_URL and closes after completion.
+        limit: Optional maximum number of articles to insert from the polled feeds.
+
+    Returns:
+        The total number of articles fetched and processed.
+    """
+    import sys
+    import psycopg
+    from psycopg import errors
+    from neutral_news.config import DATABASE_URL
+    from neutral_news.db.articles import insert_article
+
+    articles = poll_all_feeds()
+    print(f"[INGEST] Fetched {len(articles)} items across all RSS feeds.")
+    if limit is not None:
+        articles = articles[:limit]
+        print(f"[INGEST] Limiting ingestion to {len(articles)} articles.")
+
+    close_conn = False
+    if conn is None:
+        try:
+            conn = psycopg.connect(DATABASE_URL)
+            close_conn = True
+        except psycopg.OperationalError as exc:
+            print(f"\n[FATAL] Database connection failed or database is unavailable: {exc}")
+            print("Please verify that Postgres is running (`make db-up`).")
+            sys.exit(1)
+
+    try:
+        new_count = 0
+        for article in articles:
+            if insert_article(article, conn=conn):
+                new_count += 1
+        conn.commit()
+        print(
+            f"[INGEST] Saved {len(articles)} records to the database "
+            f"({new_count} new, {len(articles) - new_count} duplicates skipped)."
+        )
+        return len(articles)
+    except errors.LockNotAvailable as exc:
+        print(f"\n[FATAL] Database lock contention: a table or row is locked by another process: {exc}")
+        sys.exit(1)
+    except errors.DeadlockDetected as exc:
+        print(f"\n[FATAL] Database deadlock detected: {exc}")
+        sys.exit(1)
+    except psycopg.Error as exc:
+        print(f"\n[FATAL] Database error ({exc.__class__.__name__}): {exc}")
+        sys.exit(1)
+    finally:
+        if close_conn and conn is not None and not conn.closed:
+            conn.close()
+
+
+def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Poll and ingest RSS feeds for Neutral News.")
+    parser.add_argument(
+        "--ingest",
+        action="store_true",
+        help="Ingest polled articles into the database.",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Optional limit on number of articles to ingest.",
+    )
+    args = parser.parse_args()
+
+    if args.ingest:
+        ingest_articles(limit=args.limit)
+    else:
+        print("Testing RSS feed poller...")
+        results = poll_all_feeds()
+        print(f"\nSuccessfully fetched total {len(results)} articles across all feeds.")
+        if results:
+            print("\nSample article record:")
+            print(results[0])
+
+
 if __name__ == "__main__":
-    print("Testing RSS feed poller...")
-    results = poll_all_feeds()
-    print(f"\nSuccessfully fetched total {len(results)} articles across all feeds.")
-    if results:
-        print("\nSample article record:")
-        print(results[0])
+    main()

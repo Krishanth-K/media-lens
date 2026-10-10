@@ -100,6 +100,7 @@ make view-db     # prints the 10 most recent articles and their scrape status
 
 ```bash
 make test-rss    # runs ingest/rss.py standalone and prints a sample article record
+make ingest      # polls all RSS feeds and inserts articles into the database (optional limit: make ingest 10)
 ```
 
 ---
@@ -112,6 +113,7 @@ make db-up       # start Postgres (pgvector) container
 make db-down     # stop and remove Postgres container
 make init-db     # initialize extensions and schema
 make run         # run the full pipeline
+make ingest [N]  # ingest articles from all RSS feeds into database (optional limit)
 make test-rss    # test the RSS polling module
 make view-db     # inspect recent articles in the database
 ```

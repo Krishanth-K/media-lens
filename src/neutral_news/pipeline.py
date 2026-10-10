@@ -16,7 +16,7 @@ from neutral_news.embed.group_events import group_and_persist_events
 from neutral_news.explain.explain_event import explain_all_events
 from neutral_news.extract.quotes import extract_quotes_pipeline
 from neutral_news.extract.entities import extract_named_entities
-from neutral_news.ingest.rss import poll_all_feeds
+from neutral_news.ingest.rss import ingest_articles, poll_all_feeds
 from neutral_news.ingest.scraper import extract_text_from_url
 
 
@@ -69,17 +69,10 @@ def _scrape_pending_articles(conn, batch_size: int = 50) -> None:
 
 def run() -> None:
     """Execute the full pipeline: ingest → scrape → embed → extract → group (incremental) → analyse → explain."""
-    # 1. Poll RSS feeds from all sources
-    feed = poll_all_feeds()
-    print(f"[PIPELINE] Fetched {len(feed)} items across all RSS feeds.")
-
     try:
         with psycopg.connect(DATABASE_URL) as conn:
-            # 2. Store raw RSS records
-            for record in feed:
-                insert_article(record, conn=conn)
-            conn.commit()
-            print("[PIPELINE] Saved all records to the database.")
+            # 1 & 2. Ingest RSS records from all sources into the database
+            ingest_articles(conn=conn)
 
             # 3. Scrape full text for pending articles
             print("[PIPELINE] Scraping full text for pending articles...")

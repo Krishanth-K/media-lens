@@ -247,6 +247,47 @@ class TestArticlesAndAnalysisCRUD(unittest.TestCase):
             for s in statuses:
                 self.assertIsNone(s)
 
+    def test_ingest_articles(self):
+        from unittest.mock import patch
+        from neutral_news.ingest.rss import ingest_articles
+
+        mock_feed = [
+            {
+                "source_name": "Test Ingest Outlet",
+                "article_url": "https://test.example.com/ingest-test-1",
+                "headline": "Ingest Test Headline 1",
+                "published_at": "2026-09-01T12:00:00Z",
+            },
+            {
+                "source_name": "Test Ingest Outlet",
+                "article_url": "https://test.example.com/ingest-test-2",
+                "headline": "Ingest Test Headline 2",
+                "published_at": "2026-09-01T12:30:00Z",
+            },
+        ]
+        try:
+            with patch("neutral_news.ingest.rss.poll_all_feeds", return_value=mock_feed):
+                # Test with limit=1
+                count = ingest_articles(conn=self.conn, limit=1)
+                self.assertEqual(count, 1)
+
+                # Test full ingest (second article inserted, first skipped)
+                count = ingest_articles(conn=self.conn)
+                self.assertEqual(count, 2)
+
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "SELECT COUNT(*) FROM articles WHERE article_url IN (%s, %s);",
+                    (mock_feed[0]["article_url"], mock_feed[1]["article_url"]),
+                )
+                self.assertEqual(cur.fetchone()[0], 2)
+        finally:
+            with self.conn.cursor() as cur:
+                cur.execute(
+                    "DELETE FROM articles WHERE article_url IN (%s, %s);",
+                    (mock_feed[0]["article_url"], mock_feed[1]["article_url"]),
+                )
+            self.conn.commit()
 
 
 class TestClusteringLogic(unittest.TestCase):
