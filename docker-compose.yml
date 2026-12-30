@@ -6,15 +6,51 @@ services:
     environment:
       POSTGRES_DB: media_lens
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
 
-  cloudflared:
-    image: cloudflare/cloudflared:latest
-    container_name: media_lens_tunnel
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    image: media-lens-web:latest
+    container_name: media_lens_web
     restart: unless-stopped
-    network_mode: host  # reaches host's localhost:8000 directly (Linux only)
-    command: tunnel --no-autoupdate run
-    environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN}
+    env_file:
+      - .env.web
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: "1.0"
+    pids_limit: 128
+    networks:
+      - internal
+
+volumes:
+  pgdata:
+    # Holds the live site's data. Renaming it would start an empty database.
+    name: neutral_news_pgdata
+
+networks:
+  internal:
+    name: media_lens_internal

@@ -316,7 +316,7 @@ function renderEventDetail(data) {
             </div>
             <div class="article-source-footer">
               <span style="color: var(--text-muted);">Status: ${a.scrape_status}</span>
-              <a href="${escapeHtml(a.article_url)}" target="_blank" rel="noopener noreferrer" class="link-original">
+              <a href="${escapeHtml(safeUrl(a.article_url))}" target="_blank" rel="noopener noreferrer" class="link-original">
                 Read original <i data-lucide="external-link"></i>
               </a>
             </div>
@@ -587,4 +587,15 @@ function formatDate(isoString) {
   } catch {
     return isoString;
   }
+}
+
+function safeUrl(url) {
+  if (!url) return '#';
+  try {
+    const parsed = new URL(String(url), window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {}
+  return '#';
 }

@@ -59,6 +59,7 @@ Everything beyond this scope is documented in [`IDEA.md`](IDEA.md) as the long-t
 | [`docs/data_flow.md`](docs/data_flow.md) | Full system data flow with Mermaid diagram and data movement table |
 | [`IDEA.md`](IDEA.md) | Long-term vision, all analysis dimensions, technical challenges |
 | [`TODO.md`](TODO.md) | Phase-by-phase task breakdown, open decisions, dependency graph |
+| [`docs/hosting_and_security.md`](docs/hosting_and_security.md) | Production hosting architecture, security hardening, DB lockdown, and Cloudflare setup |
 
 ---
 

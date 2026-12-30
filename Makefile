@@ -1,4 +1,4 @@
-.PHONY: help db-up db-down tunnel-up tunnel-down up down init-db run ingest ingest-rss embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui
+.PHONY: help db-up db-down tunnel-up tunnel-down up down init-db run ingest ingest-rss embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui web-build web-up web-down web-logs
 
 SRC = src
 
@@ -21,9 +21,11 @@ help:
 	@echo "Available commands:"
 	@echo "  make db-up          - Start Postgres (pgvector) container"
 	@echo "  make db-down        - Stop Postgres container"
-	@echo "  make tunnel-up      - Start Cloudflare tunnel container"
-	@echo "  make tunnel-down    - Stop Cloudflare tunnel container"
-	@echo "  make up             - Start all services (DB + tunnel)"
+	@echo "  make tunnel-up      - Start the Cloudflare tunnel service (hosting machine only)"
+	@echo "  make tunnel-down    - Stop the Cloudflare tunnel service"
+	@echo "  make up             - Start all services (DB + web container)"
+	@echo "  make web-build      - Build the hardened web container"
+	@echo "  make web-up/web-down/web-logs - Start, stop or follow the web container"
 	@echo "  make down           - Stop all services"
 	@echo "  make init-db        - Initialize Postgres database extensions & schema"
 	@echo "  make view-db [N]    - View recent articles in the database (default: 10)"
@@ -56,17 +58,32 @@ db-down:
 	@echo "Stopping PostgreSQL container..."
 	@docker stop media_lens_db 2>/dev/null || docker compose stop db
 
+web-build:
+	@echo "Building hardened web container..."
+	@docker compose build web
+
+web-up:
+	@echo "Starting hardened web container (127.0.0.1:8000)..."
+	@docker compose up -d db web
+
+web-down:
+	@echo "Stopping web container..."
+	@docker compose stop web
+
+web-logs:
+	@docker compose logs -f web
+
 tunnel-up:
-	@echo "Starting Cloudflare tunnel..."
-	@docker compose up -d cloudflared
+	@echo "Starting host Cloudflare tunnel (systemd --user)..."
+	@systemctl --user start neutral-news-tunnel.service
 
 tunnel-down:
-	@echo "Stopping Cloudflare tunnel..."
-	@docker compose down cloudflared
+	@echo "Stopping host Cloudflare tunnel (systemd --user)..."
+	@systemctl --user stop neutral-news-tunnel.service
 
 up:
-	@echo "Starting all services (DB + tunnel)..."
-	@docker compose up -d
+	@echo "Starting all services (DB + web container)..."
+	@docker compose up -d db web
 
 down:
 	@echo "Stopping all services..."
@@ -156,8 +173,8 @@ explain-force:
 	PYTHONPATH=$(SRC) python3 -m media_lens.explain.explain_event --force $(if $(LIMIT),--limit $(LIMIT),)
 
 serve:
-	@echo "Starting Media Lens web UI server on http://localhost:8000..."
-	PYTHONPATH=$(SRC) uvicorn media_lens.web.app:app --host 0.0.0.0 --port 8000 --reload
+	@echo "Starting Media Lens web UI server on http://127.0.0.1:8000..."
+	PYTHONPATH=$(SRC) uvicorn media_lens.web.app:app --host 127.0.0.1 --port 8000 --reload
 
 ui: serve
 

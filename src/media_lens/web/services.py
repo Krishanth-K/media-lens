@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
 import psycopg
+from psycopg_pool import ConnectionPool
 
 from media_lens.analyse.analysis import analyse_event
 from media_lens.config import DATABASE_URL
@@ -19,6 +21,39 @@ from media_lens.db.articles import (
 )
 
 
+_pool: Optional[ConnectionPool] = None
+
+
+def open_pool() -> None:
+    """Initialize the bounded PostgreSQL connection pool."""
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(
+            conninfo=DATABASE_URL,
+            min_size=1,
+            max_size=10,
+            timeout=5.0,
+            max_idle=300.0,
+            open=True,
+        )
+
+
+def close_pool() -> None:
+    """Close the PostgreSQL connection pool cleanly."""
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
+@contextmanager
+def _get_conn():
+    if _pool is None:
+        open_pool()
+    with _pool.connection() as conn:
+        yield conn
+
+
 def get_events_feed(
     search: Optional[str] = None,
     source: Optional[str] = None,
@@ -29,7 +64,7 @@ def get_events_feed(
     """Fetch paginated events for the main news feed with metadata and source badges."""
     offset = max(0, (page - 1) * page_size)
 
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             # Query events with aggregated source names and article counts
             base_query = """
@@ -130,7 +165,7 @@ def get_events_feed(
 
 def get_event_detail_with_analysis(event_id: str) -> Optional[dict[str, Any]]:
     """Fetch complete event information, articles, quotes, entities, analysis, and related news."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             # 1. Fetch Event metadata
             cur.execute(
@@ -302,7 +337,7 @@ def get_event_detail_with_analysis(event_id: str) -> Optional[dict[str, Any]]:
 
 def get_sources_list() -> list[dict[str, Any]]:
     """Return available news sources and their article counts."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
