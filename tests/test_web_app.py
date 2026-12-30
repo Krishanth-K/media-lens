@@ -6,12 +6,6 @@ import unittest
 from fastapi.testclient import TestClient
 
 from media_lens.web.app import app
-from media_lens.web.services import (
-    get_database_stats,
-    get_events_feed,
-    get_sources_list,
-    get_raw_table_sample,
-)
 
 
 class TestWebAPI(unittest.TestCase):
@@ -40,47 +34,19 @@ class TestWebAPI(unittest.TestCase):
         sources = response.json()
         self.assertIsInstance(sources, list)
 
-    def test_api_debug_stats(self):
-        response = self.client.get("/api/debug/stats")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn("counts", data)
-        self.assertIn("articles", data["counts"])
-        self.assertIn("events", data["counts"])
-        self.assertIn("quote_progress", data)
-        self.assertIn("completed", data["quote_progress"])
-        self.assertIn("entity_progress", data)
-        self.assertIn("completed", data["entity_progress"])
-        self.assertIn("explanation_progress", data)
-        self.assertIn("completed", data["explanation_progress"])
-        self.assertIn("analysis_progress", data)
-
-    def test_api_debug_targets(self):
-        response = self.client.get("/api/debug/targets")
-        self.assertEqual(response.status_code, 200)
-        targets = response.json()
-        target_names = {t["target"] for t in targets}
-        self.assertIn("run", target_names)
-        self.assertIn("embed", target_names)
-        self.assertIn("clear-embed", target_names)
-        self.assertIn("group", target_names)
-        self.assertIn("analyse", target_names)
-        self.assertIn("db-up", target_names)
-
-    def test_api_debug_articles_table(self):
-        response = self.client.get("/api/debug/articles?limit=10")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn("articles", data)
-        self.assertIn("total", data)
-
-    def test_api_debug_table_inspection(self):
-        response = self.client.get("/api/debug/tables/articles?limit=5")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(data["table_name"], "articles")
-        self.assertIn("columns", data)
-        self.assertIn("rows", data)
+    def test_debug_page_is_gone(self):
+        self.assertNotIn("debug", self.client.get("/").text.lower())
+        for method, path in [
+            ("GET", "/api/debug/stats"),
+            ("GET", "/api/debug/articles"),
+            ("GET", "/api/debug/tables/articles"),
+            ("GET", "/api/debug/targets"),
+            ("POST", "/api/debug/run/test"),
+            ("GET", "/api/debug/tasks"),
+            ("GET", "/api/debug/tasks/123"),
+        ]:
+            response = self.client.request(method, path)
+            self.assertEqual(response.status_code, 404, f"{method} {path} should be 404")
 
 
 if __name__ == "__main__":
