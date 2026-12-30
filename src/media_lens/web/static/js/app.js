@@ -116,6 +116,12 @@ function setupEventListeners() {
     loadEventsFeed();
   });
 
+  // Story cards (a listener, because the security policy blocks inline onclick)
+  document.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-event-id]');
+    if (card) window.location.hash = `#event/${card.dataset.eventId}`;
+  });
+
   // Source filter pills
   document.getElementById('source-filters').addEventListener('click', (e) => {
     if (e.target.classList.contains('pill')) {
@@ -217,7 +223,7 @@ function renderEventsFeed(data) {
     const timeFormatted = formatDate(ev.latest_pub || ev.created_at);
 
     return `
-      <div class="event-card" onclick="window.location.hash='#event/${ev.id}'">
+      <div class="event-card" data-event-id="${escapeHtml(ev.id)}">
         <div class="event-card-header">
           <div class="source-badges">${sourceBadges}</div>
           ${isMulti ? `<span class="multi-source-tag"><i data-lucide="split"></i> Multi-source</span>` : ''}
@@ -343,7 +349,7 @@ function renderEventDetail(data) {
     relatedGrid.innerHTML = relatedEvents
       .map((re) => {
         return `
-          <div class="related-event-card" onclick="window.location.hash='#event/${re.id}'">
+          <div class="related-event-card" data-event-id="${escapeHtml(re.id)}">
             <h4 class="related-event-title">${escapeHtml(re.title)}</h4>
             <div style="font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between;">
               <span>${re.article_count} article${re.article_count !== 1 ? 's' : ''}</span>

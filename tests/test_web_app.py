@@ -26,6 +26,11 @@ class TestWebAPI(unittest.TestCase):
         self.assertEqual(response.headers.get("x-frame-options"), "DENY")
         self.assertIn("default-src", response.headers.get("content-security-policy", ""))
 
+    def test_no_inline_event_handlers(self):
+        """The Content-Security-Policy blocks inline handlers such as onclick="..."."""
+        for path in ("/", "/static/js/app.js"):
+            self.assertNotRegex(self.client.get(path).text, r"\son[a-z]+=[\"']")
+
     def test_healthz(self):
         response = self.client.get("/healthz")
         self.assertEqual(response.status_code, 200)
