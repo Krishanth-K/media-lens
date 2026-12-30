@@ -1,4 +1,4 @@
-.PHONY: help db-up db-down tunnel-up tunnel-down up down init-db run embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui
+.PHONY: help db-up db-down web-build web-up web-down web-logs tunnel-up tunnel-down up down init-db run embed clear-embed reset-embed clear-embeddings extract extract-quotes group group-full test-rss view-db viz test analyse test-analysis explain explain-force serve ui
 
 SRC = src
 
@@ -55,17 +55,32 @@ db-down:
 	@echo "Stopping PostgreSQL container..."
 	@docker stop neutral_news_db 2>/dev/null || docker compose stop db
 
+web-build:
+	@echo "Building hardened web container..."
+	@docker compose build web
+
+web-up:
+	@echo "Starting hardened web container (127.0.0.1:8000)..."
+	@docker compose up -d db web
+
+web-down:
+	@echo "Stopping web container..."
+	@docker compose stop web
+
+web-logs:
+	@docker compose logs -f web
+
 tunnel-up:
-	@echo "Starting Cloudflare tunnel..."
-	@docker compose up -d cloudflared
+	@echo "Starting host Cloudflare tunnel (systemd --user)..."
+	@systemctl --user start neutral-news-tunnel.service
 
 tunnel-down:
-	@echo "Stopping Cloudflare tunnel..."
-	@docker compose down cloudflared
+	@echo "Stopping host Cloudflare tunnel (systemd --user)..."
+	@systemctl --user stop neutral-news-tunnel.service
 
 up:
-	@echo "Starting all services (DB + tunnel)..."
-	@docker compose up -d
+	@echo "Starting all services (DB + web container)..."
+	@docker compose up -d db web
 
 down:
 	@echo "Stopping all services..."
@@ -149,8 +164,8 @@ explain-force:
 	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event --force
 
 serve:
-	@echo "Starting Media Lens web UI server on http://localhost:8000..."
-	PYTHONPATH=$(SRC) uvicorn neutral_news.web.app:app --host 0.0.0.0 --port 8000 --reload
+	@echo "Starting Media Lens web UI server on http://127.0.0.1:8000..."
+	PYTHONPATH=$(SRC) uvicorn neutral_news.web.app:app --host 127.0.0.1 --port 8000
 
 ui: serve
 

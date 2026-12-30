@@ -1,6 +1,6 @@
 /**
  * Media Lens — Client-side Application Controller
- * Handles routing, feed interactions, deep analysis rendering, and debug pipeline controls.
+ * Handles routing, feed interactions, and deep analysis rendering.
  */
 
 // State Management
@@ -15,14 +15,6 @@ const state = {
     multiOnly: false,
     totalPages: 1,
     isLoading: false,
-  },
-  debug: {
-    activeTable: 'articles',
-    articleSearch: '',
-    articleSource: 'all',
-    articleStatus: 'all',
-    activeTaskId: null,
-    pollInterval: null,
   },
 };
 
@@ -73,13 +65,6 @@ function handleRoute() {
     }
   }
 
-  if (hash === '#debug') {
-    showView('debug');
-    loadDebugStats();
-    loadMakeTargets();
-    loadDebugTable(state.debug.activeTable);
-    return;
-  }
 
   // Default: feed
   showView('feed');
@@ -164,36 +149,6 @@ function setupEventListeners() {
     }
   });
 
-  // Debug Refresh button
-  document.getElementById('btn-refresh-debug').addEventListener('click', () => {
-    loadDebugStats();
-    loadMakeTargets();
-    loadDebugTable(state.debug.activeTable);
-  });
-
-  // Clear Terminal button
-  document.getElementById('btn-clear-terminal').addEventListener('click', () => {
-    document.getElementById('terminal-log').textContent = 'Console cleared.';
-  });
-
-  // Debug Table Tabs
-  document.getElementById('table-switcher-tabs').addEventListener('click', (e) => {
-    if (e.target.classList.contains('table-tab')) {
-      document.querySelectorAll('.table-tab').forEach((t) => t.classList.remove('active'));
-      e.target.classList.add('active');
-      const table = e.target.dataset.table;
-      state.debug.activeTable = table;
-      loadDebugTable(table);
-    }
-  });
-
-  // Debug Articles Table Filter
-  document.getElementById('btn-filter-debug-table').addEventListener('click', () => {
-    state.debug.articleSearch = document.getElementById('debug-article-search').value;
-    state.debug.articleSource = document.getElementById('debug-source-filter').value;
-    state.debug.articleStatus = document.getElementById('debug-status-filter').value;
-    loadDebugTable('articles');
-  });
 }
 
 // =============================================================================
@@ -361,7 +316,7 @@ function renderEventDetail(data) {
             </div>
             <div class="article-source-footer">
               <span style="color: var(--text-muted);">Status: ${a.scrape_status}</span>
-              <a href="${escapeHtml(a.article_url)}" target="_blank" rel="noopener noreferrer" class="link-original">
+              <a href="${escapeHtml(safeUrl(a.article_url))}" target="_blank" rel="noopener noreferrer" class="link-original">
                 Read original <i data-lucide="external-link"></i>
               </a>
             </div>
@@ -604,269 +559,6 @@ function renderMissingContextMatrix(missingContext, entities, sourcesList) {
 }
 
 // =============================================================================
-// Debug & Pipeline Controls View
-// =============================================================================
-
-async function loadDebugStats() {
-  try {
-    const res = await fetch('/api/debug/stats');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-
-    const counts = data.counts || {};
-    document.getElementById('stat-articles').textContent = (counts.articles || 0).toLocaleString();
-    document.getElementById('stat-articles-sub').textContent = `${data.scrape_statuses?.completed || 0} scraped • ${data.scrape_statuses?.failed || 0} failed`;
-
-    document.getElementById('stat-events').textContent = (counts.events || 0).toLocaleString();
-    document.getElementById('stat-events-sub').textContent = `${data.multi_source_events_count || 0} cross-source comparisons`;
-
-    document.getElementById('stat-quotes').textContent = (counts.quotes || 0).toLocaleString();
-    document.getElementById('stat-quotes-sub').textContent = `From ${data.quote_statuses?.completed || 0} articles`;
-
-    document.getElementById('stat-entities').textContent = (counts.entities || 0).toLocaleString();
-    document.getElementById('stat-entities-sub').textContent = `DB Disk: ${data.db_size || 'N/A'}`;
-  } catch (err) {
-    console.error('Failed to load debug stats:', err);
-  }
-}
-
-async function loadMakeTargets() {
-  const grid = document.getElementById('make-targets-grid');
-  try {
-    const res = await fetch('/api/debug/targets');
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const targets = await res.json();
-
-    grid.innerHTML = targets
-      .map((t) => {
-        const isRunning = t.latest_status === 'running';
-        return `
-          <button class="btn-make-target ${isRunning ? 'running' : ''}" data-target="${escapeHtml(t.target)}" onclick="runMakeCommand('${escapeHtml(t.target)}')">
-            <div class="target-btn-top">
-              <span class="target-btn-name">
-                <i data-lucide="${t.icon || 'play'}"></i>
-                make ${escapeHtml(t.target)}
-              </span>
-              <span class="target-status-dot ${t.latest_status || 'idle'}" id="dot-${t.target}"></span>
-            </div>
-            <div class="target-btn-desc">${escapeHtml(t.description)}</div>
-          </button>
-        `;
-      })
-      .join('');
-
-    initIcons();
-  } catch (err) {
-    grid.innerHTML = `<p>Failed to load make options: ${escapeHtml(err.message)}</p>`;
-  }
-}
-
-async function runMakeCommand(target) {
-  const terminal = document.getElementById('terminal-log');
-  const taskLabel = document.getElementById('active-task-label');
-  const taskStatus = document.getElementById('active-task-status');
-
-  taskLabel.textContent = `make ${target}`;
-  taskStatus.className = 'task-status-tag running';
-  taskStatus.textContent = 'RUNNING';
-  terminal.textContent = `[INIT] Triggering make ${target}...\n`;
-
-  // Update button visual state
-  const dot = document.getElementById(`dot-${target}`);
-  if (dot) dot.className = 'target-status-dot running';
-
-  try {
-    const res = await fetch(`/api/debug/run/${target}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-
-    state.debug.activeTaskId = data.task_id;
-    startTaskLogPolling(data.task_id, target);
-  } catch (err) {
-    taskStatus.className = 'task-status-tag failed';
-    taskStatus.textContent = 'FAILED';
-    terminal.textContent += `\n[ERROR] Failed to start task: ${err.message}\n`;
-    if (dot) dot.className = 'target-status-dot failed';
-  }
-}
-
-function startTaskLogPolling(taskId, target) {
-  if (state.debug.pollInterval) {
-    clearInterval(state.debug.pollInterval);
-  }
-
-  const terminal = document.getElementById('terminal-log');
-  const taskStatus = document.getElementById('active-task-status');
-  const dot = document.getElementById(`dot-${target}`);
-
-  state.debug.pollInterval = setInterval(async () => {
-    try {
-      const res = await fetch(`/api/debug/tasks/${taskId}`);
-      if (!res.ok) return;
-      const data = await res.json();
-
-      // Render logs
-      const logs = data.logs || [];
-      if (logs.length > 0) {
-        terminal.textContent = logs.join('\n');
-        terminal.scrollTop = terminal.scrollHeight;
-      }
-
-      // Check completion
-      if (data.status === 'completed' || data.status === 'failed') {
-        clearInterval(state.debug.pollInterval);
-        state.debug.pollInterval = null;
-
-        taskStatus.className = `task-status-tag ${data.status}`;
-        taskStatus.textContent = data.status.toUpperCase();
-        if (dot) dot.className = `target-status-dot ${data.status}`;
-
-        // Auto refresh stats after task completes
-        loadDebugStats();
-        loadDebugTable(state.debug.activeTable);
-      }
-    } catch (err) {
-      console.error('Error polling task logs:', err);
-    }
-  }, 1000);
-}
-
-async function loadDebugTable(tableName) {
-  const container = document.getElementById('debug-table-container');
-  const filterBar = document.getElementById('articles-filter-bar');
-
-  // Toggle filter bar visibility for articles table
-  filterBar.style.display = tableName === 'articles' ? 'flex' : 'none';
-
-  container.innerHTML = `
-    <div style="padding: 30px; text-align: center; color: var(--text-muted);">
-      <div class="spinner"></div>
-      <p>Loading table ${escapeHtml(tableName)}...</p>
-    </div>
-  `;
-
-  try {
-    if (tableName === 'articles') {
-      const params = new URLSearchParams({
-        limit: 50,
-        offset: 0,
-      });
-      if (state.debug.articleSearch) params.append('search', state.debug.articleSearch);
-      if (state.debug.articleSource && state.debug.articleSource !== 'all') params.append('source', state.debug.articleSource);
-      if (state.debug.articleStatus && state.debug.articleStatus !== 'all') params.append('status', state.debug.articleStatus);
-
-      const res = await fetch(`/api/debug/articles?${params.toString()}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      renderDebugArticlesTable(data);
-    } else {
-      const res = await fetch(`/api/debug/tables/${tableName}?limit=30`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      renderRawDebugTable(data);
-    }
-  } catch (err) {
-    container.innerHTML = `<p style="padding: 20px; color: var(--accent-red);">Failed to load table: ${escapeHtml(err.message)}</p>`;
-  }
-}
-
-function renderDebugArticlesTable(data) {
-  const container = document.getElementById('debug-table-container');
-  const articles = data.articles || [];
-
-  if (articles.length === 0) {
-    container.innerHTML = `<p style="padding: 20px; color: var(--text-muted);">No articles match current filter.</p>`;
-    return;
-  }
-
-  const thead = `
-    <thead>
-      <tr>
-        <th>Source</th>
-        <th>Headline</th>
-        <th>Scrape Status</th>
-        <th>Embed Status</th>
-        <th>Quotes Status</th>
-        <th>Entities Status</th>
-        <th>Published At</th>
-      </tr>
-    </thead>
-  `;
-
-  const tbody = articles
-    .map((a) => {
-      return `
-        <tr>
-          <td><strong>${escapeHtml(a.source_name)}</strong></td>
-          <td>
-            <a href="${escapeHtml(a.article_url)}" target="_blank" rel="noopener noreferrer" style="text-decoration: underline;" title="${escapeHtml(a.headline)}">
-              ${escapeHtml(a.headline.length > 70 ? a.headline.substring(0, 70) + '...' : a.headline)}
-            </a>
-          </td>
-          <td><span class="status-badge ${a.scrape_status}">${a.scrape_status}</span></td>
-          <td><span class="status-badge ${a.embedding_status || 'pending'}">${a.embedding_status || 'pending'}</span></td>
-          <td><span class="status-badge ${a.quote_status}">${a.quote_status}</span></td>
-          <td><span class="status-badge ${a.entity_status}">${a.entity_status}</span></td>
-          <td style="font-family: var(--font-mono); font-size: 11px;">${formatDate(a.published_at)}</td>
-        </tr>
-      `;
-    })
-    .join('');
-
-  container.innerHTML = `
-    <table class="debug-data-table">
-      ${thead}
-      <tbody>${tbody}</tbody>
-    </table>
-  `;
-}
-
-function renderRawDebugTable(data) {
-  const container = document.getElementById('debug-table-container');
-  const columns = data.columns || [];
-  const rows = data.rows || [];
-
-  if (rows.length === 0) {
-    container.innerHTML = `<p style="padding: 20px; color: var(--text-muted);">Table ${escapeHtml(data.table_name)} is currently empty.</p>`;
-    return;
-  }
-
-  const thead = `
-    <thead>
-      <tr>
-        ${columns.map((c) => `<th>${escapeHtml(c.name)}</th>`).join('')}
-      </tr>
-    </thead>
-  `;
-
-  const tbody = rows
-    .map((row) => {
-      const tds = columns
-        .map((c) => {
-          let val = row[c.name];
-          if (val === null || val === undefined) val = '<span style="color: var(--text-muted);">NULL</span>';
-          else if (typeof val === 'string' && val.length > 60) val = escapeHtml(val.substring(0, 60)) + '...';
-          else val = escapeHtml(String(val));
-          return `<td>${val}</td>`;
-        })
-        .join('');
-      return `<tr>${tds}</tr>`;
-    })
-    .join('');
-
-  container.innerHTML = `
-    <table class="debug-data-table">
-      ${thead}
-      <tbody>${tbody}</tbody>
-    </table>
-  `;
-}
-
-// =============================================================================
 // Helper Functions
 // =============================================================================
 
@@ -895,4 +587,15 @@ function formatDate(isoString) {
   } catch {
     return isoString;
   }
+}
+
+function safeUrl(url) {
+  if (!url) return '#';
+  try {
+    const parsed = new URL(String(url), window.location.origin);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+  } catch {}
+  return '#';
 }

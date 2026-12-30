@@ -5,7 +5,9 @@ from __future__ import annotations
 import json
 from collections import defaultdict
 from typing import Any, Dict, List, Optional
+from contextlib import contextmanager
 import psycopg
+from psycopg_pool import ConnectionPool
 
 from neutral_news.analyse.analysis import analyse_event
 from neutral_news.config import DATABASE_URL
@@ -19,6 +21,39 @@ from neutral_news.db.articles import (
 )
 
 
+_pool: Optional[ConnectionPool] = None
+
+
+def open_pool() -> None:
+    """Initialize the bounded PostgreSQL connection pool."""
+    global _pool
+    if _pool is None:
+        _pool = ConnectionPool(
+            conninfo=DATABASE_URL,
+            min_size=1,
+            max_size=10,
+            timeout=5.0,
+            max_idle=300.0,
+            open=True,
+        )
+
+
+def close_pool() -> None:
+    """Close the PostgreSQL connection pool cleanly."""
+    global _pool
+    if _pool is not None:
+        _pool.close()
+        _pool = None
+
+
+@contextmanager
+def _get_conn():
+    if _pool is None:
+        open_pool()
+    with _pool.connection() as conn:
+        yield conn
+
+
 def get_events_feed(
     search: Optional[str] = None,
     source: Optional[str] = None,
@@ -29,7 +64,7 @@ def get_events_feed(
     """Fetch paginated events for the main news feed with metadata and source badges."""
     offset = max(0, (page - 1) * page_size)
 
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             # Query events with aggregated source names and article counts
             base_query = """
@@ -130,7 +165,7 @@ def get_events_feed(
 
 def get_event_detail_with_analysis(event_id: str) -> Optional[dict[str, Any]]:
     """Fetch complete event information, articles, quotes, entities, analysis, and related news."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             # 1. Fetch Event metadata
             cur.execute(
@@ -302,7 +337,7 @@ def get_event_detail_with_analysis(event_id: str) -> Optional[dict[str, Any]]:
 
 def get_sources_list() -> list[dict[str, Any]]:
     """Return available news sources and their article counts."""
-    with psycopg.connect(DATABASE_URL) as conn:
+    with _get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -321,224 +356,3 @@ def get_sources_list() -> list[dict[str, Any]]:
                 }
                 for r in rows
             ]
-
-
-def get_database_stats() -> dict[str, Any]:
-    """Retrieve comprehensive database statistics for the debug panel."""
-    with psycopg.connect(DATABASE_URL) as conn:
-        with conn.cursor() as cur:
-            # Table counts
-            counts = {}
-            for tbl in [
-                "articles",
-                "article_embeddings",
-                "quotes",
-                "entities",
-                "events",
-                "event_articles",
-                "event_analysis",
-            ]:
-                cur.execute(f"SELECT COUNT(*) FROM {tbl};")
-                counts[tbl] = cur.fetchone()[0]
-
-            # Scrape status breakdown
-            cur.execute(
-                "SELECT scrape_status, COUNT(*) FROM articles GROUP BY scrape_status ORDER BY scrape_status;"
-            )
-            scrape_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
-
-            # Entity extraction breakdown
-            cur.execute(
-                """
-                SELECT COALESCE(entity_extraction_status, 'pending'), COUNT(*) 
-                FROM articles 
-                GROUP BY entity_extraction_status;
-                """
-            )
-            entity_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
-
-            # Quote extraction breakdown
-            cur.execute(
-                """
-                SELECT COALESCE(quote_extraction_status, 'pending'), COUNT(*) 
-                FROM articles 
-                GROUP BY quote_extraction_status;
-                """
-            )
-            quote_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
-
-            # Embedding status breakdown
-            cur.execute(
-                """
-                SELECT COALESCE(embedding_status, 'pending'), COUNT(*) 
-                FROM articles 
-                GROUP BY embedding_status;
-                """
-            )
-            embedding_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
-
-            # Multi-source events count
-            cur.execute(
-                """
-                SELECT COUNT(*) FROM (
-                    SELECT ea.event_id 
-                    FROM event_articles ea
-                    JOIN articles a ON ea.article_id = a.id
-                    GROUP BY ea.event_id 
-                    HAVING COUNT(DISTINCT a.source_name) > 1
-                ) sub;
-                """
-            )
-            multi_source_events_count = cur.fetchone()[0]
-
-            # Database disk size
-            cur.execute("SELECT pg_size_pretty(pg_database_size(current_database()));")
-            db_size = cur.fetchone()[0]
-
-            return {
-                "counts": counts,
-                "scrape_statuses": scrape_statuses,
-                "entity_statuses": entity_statuses,
-                "quote_statuses": quote_statuses,
-                "embedding_statuses": embedding_statuses,
-                "multi_source_events_count": multi_source_events_count,
-                "db_size": db_size,
-            }
-
-
-def get_debug_articles_table(
-    limit: int = 50,
-    offset: int = 0,
-    search: Optional[str] = None,
-    source: Optional[str] = None,
-    status: Optional[str] = None,
-) -> dict[str, Any]:
-    """Retrieve raw articles table rows for inspection and debugging."""
-    with psycopg.connect(DATABASE_URL) as conn:
-        with conn.cursor() as cur:
-            conditions = []
-            params: list[Any] = []
-
-            if search and search.strip():
-                conditions.append("(headline ILIKE %s OR article_url ILIKE %s)")
-                term = f"%{search.strip()}%"
-                params.extend([term, term])
-
-            if source and source.strip() and source.lower() != "all":
-                conditions.append("source_name = %s")
-                params.append(source.strip())
-
-            if status and status.strip() and status.lower() != "all":
-                conditions.append("scrape_status = %s")
-                params.append(status.strip())
-
-            where_clause = " WHERE " + " AND ".join(conditions) if conditions else ""
-
-            count_query = f"SELECT COUNT(*) FROM articles{where_clause};"
-            cur.execute(count_query, params)
-            total = cur.fetchone()[0]
-
-            data_query = f"""
-                SELECT 
-                    id,
-                    source_name,
-                    headline,
-                    article_url,
-                    scrape_status,
-                    entity_extraction_status,
-                    quote_extraction_status,
-                    published_at,
-                    created_at,
-                    scrape_attempts,
-                    scrape_error,
-                    embedding_status
-                FROM articles
-                {where_clause}
-                ORDER BY created_at DESC
-                LIMIT %s OFFSET %s;
-            """
-            cur.execute(data_query, params + [limit, offset])
-            rows = cur.fetchall()
-
-            articles = []
-            for r in rows:
-                articles.append({
-                    "id": str(r[0]),
-                    "source_name": r[1],
-                    "headline": r[2],
-                    "article_url": r[3],
-                    "scrape_status": r[4],
-                    "entity_status": r[5] or "pending",
-                    "quote_status": r[6] or "pending",
-                    "published_at": r[7].isoformat() if r[7] else None,
-                    "created_at": r[8].isoformat() if r[8] else None,
-                    "scrape_attempts": r[9],
-                    "scrape_error": r[10],
-                    "embedding_status": r[11] or "pending",
-                })
-
-            return {
-                "total": total,
-                "offset": offset,
-                "limit": limit,
-                "articles": articles,
-            }
-
-
-def get_raw_table_sample(table_name: str, limit: int = 25) -> dict[str, Any]:
-    """Inspect any database table schema and sample rows for debugging."""
-    allowed_tables = {
-        "articles",
-        "article_embeddings",
-        "quotes",
-        "entities",
-        "events",
-        "event_articles",
-        "event_analysis",
-        "event_explanations",
-    }
-    if table_name not in allowed_tables:
-        raise ValueError(f"Table '{table_name}' is not an accessible debug table.")
-
-    with psycopg.connect(DATABASE_URL) as conn:
-        with conn.cursor() as cur:
-            # Get columns
-            cur.execute(
-                """
-                SELECT column_name, data_type 
-                FROM information_schema.columns 
-                WHERE table_name = %s 
-                ORDER BY ordinal_position;
-                """,
-                (table_name,),
-            )
-            columns = [{"name": r[0], "type": r[1]} for r in cur.fetchall()]
-
-            # Fetch rows
-            cur.execute(f"SELECT * FROM {table_name} ORDER BY 1 DESC LIMIT %s;", (limit,))
-            raw_rows = cur.fetchall()
-
-            rows = []
-            for row in raw_rows:
-                row_dict = {}
-                for idx, col in enumerate(columns):
-                    val = row[idx]
-                    if val is not None and hasattr(val, "isoformat"):
-                        val = val.isoformat()
-                    elif isinstance(val, (bytes, bytearray)):
-                        val = "<binary>"
-                    elif col["name"] == "embedding":
-                        val = f"<vector(768)>"
-                    elif isinstance(val, dict):
-                        val = json.dumps(val)
-                    else:
-                        val = str(val) if val is not None else None
-                    row_dict[col["name"]] = val
-                rows.append(row_dict)
-
-            return {
-                "table_name": table_name,
-                "columns": columns,
-                "total_sample_rows": len(rows),
-                "rows": rows,
-            }

@@ -34,10 +34,6 @@
           <i data-lucide="newspaper"></i>
           <span>News Feed</span>
         </a>
-        <a href="#debug" class="nav-tab" id="tab-debug">
-          <i data-lucide="terminal"></i>
-          <span>Pipeline & Debug</span>
-        </a>
       </nav>
     </div>
   </header>
@@ -197,122 +193,6 @@
           <!-- Related event cards -->
         </div>
       </section>
-
-    </section>
-
-    <!-- ================================================================= -->
-    <!-- VIEW 3: Debug & Pipeline Page -->
-    <!-- ================================================================= -->
-    <section id="view-debug" class="app-view">
-      
-      <div class="debug-header">
-        <div>
-          <h1 class="page-title">Pipeline Controls & Database Overview</h1>
-          <p class="page-desc">Direct execution of all Makefile operations and inspection of PostgreSQL staging tables.</p>
-        </div>
-        <div class="debug-actions">
-          <button id="btn-refresh-debug" class="btn-secondary" title="Refresh DB Stats">
-            <i data-lucide="refresh-cw"></i> Refresh Stats
-          </button>
-        </div>
-      </div>
-
-      <!-- Database Metric Cards -->
-      <div class="stats-overview-grid" id="stats-overview-cards">
-        <div class="stat-card">
-          <span class="stat-label">Total Articles</span>
-          <span class="stat-value" id="stat-articles">-</span>
-          <span class="stat-foot" id="stat-articles-sub">-</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Clustered Events</span>
-          <span class="stat-value" id="stat-events">-</span>
-          <span class="stat-foot" id="stat-events-sub">-</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Extracted Quotes</span>
-          <span class="stat-value" id="stat-quotes">-</span>
-          <span class="stat-foot" id="stat-quotes-sub">-</span>
-        </div>
-        <div class="stat-card">
-          <span class="stat-label">Extracted Entities</span>
-          <span class="stat-value" id="stat-entities">-</span>
-          <span class="stat-foot" id="stat-entities-sub">-</span>
-        </div>
-      </div>
-
-      <!-- Pipeline Command Buttons Grid -->
-      <div class="debug-section">
-        <div class="debug-section-title">
-          <i data-lucide="play-circle"></i>
-          <span>Makefile Pipeline Targets</span>
-        </div>
-        <p class="debug-section-desc">Click any button below to trigger the target in the background with real-time log output.</p>
-
-        <div class="make-targets-grid" id="make-targets-grid">
-          <!-- Populated dynamically with all 13 make buttons -->
-        </div>
-      </div>
-
-      <!-- Live Execution Log Terminal Drawer -->
-      <div class="debug-section terminal-drawer" id="terminal-drawer">
-        <div class="terminal-header">
-          <div class="terminal-title">
-            <span class="terminal-dot"></span>
-            <span id="active-task-label">Pipeline Output Console</span>
-          </div>
-          <div class="terminal-controls">
-            <span id="active-task-status" class="task-status-tag idle">IDLE</span>
-            <button id="btn-clear-terminal" class="btn-term-action" title="Clear console">
-              <i data-lucide="trash-2"></i> Clear
-            </button>
-          </div>
-        </div>
-        <pre id="terminal-log" class="terminal-content">Ready. Select a Make pipeline target above to start execution.</pre>
-      </div>
-
-      <!-- Database Table Inspection -->
-      <div class="debug-section">
-        <div class="debug-section-title">
-          <i data-lucide="database"></i>
-          <span>Database Inspector</span>
-        </div>
-        
-        <!-- Table Tabs -->
-        <div class="table-switcher-tabs" id="table-switcher-tabs">
-          <button class="table-tab active" data-table="articles">articles</button>
-          <button class="table-tab" data-table="events">events</button>
-          <button class="table-tab" data-table="quotes">quotes</button>
-          <button class="table-tab" data-table="entities">entities</button>
-          <button class="table-tab" data-table="article_embeddings">article_embeddings</button>
-          <button class="table-tab" data-table="event_analysis">event_analysis</button>
-        </div>
-
-        <!-- Filter bar for articles table -->
-        <div id="articles-filter-bar" class="debug-table-filter-bar">
-          <input type="text" id="debug-article-search" placeholder="Search by headline or URL..." class="table-search-input">
-          <select id="debug-source-filter" class="table-select">
-            <option value="all">All Sources</option>
-            <option value="The Hindu">The Hindu</option>
-            <option value="Indian Express">Indian Express</option>
-            <option value="Times of India">Times of India</option>
-          </select>
-          <select id="debug-status-filter" class="table-select">
-            <option value="all">All Scrape Statuses</option>
-            <option value="completed">Completed</option>
-            <option value="pending">Pending</option>
-            <option value="failed">Failed</option>
-          </select>
-          <button id="btn-filter-debug-table" class="btn-secondary">Apply Filter</button>
-        </div>
-
-        <!-- Table Container -->
-        <div class="debug-table-wrapper">
-          <div id="debug-table-container">
-            <!-- Dynamic table contents -->
-          </div>
-        </div>
-      </div>
 
     </section>
 

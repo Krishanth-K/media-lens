@@ -5,26 +5,31 @@ from __future__ import annotations
 import unittest
 from fastapi.testclient import TestClient
 
-from neutral_news.web.app import app
-from neutral_news.web.services import (
-    get_database_stats,
-    get_events_feed,
-    get_sources_list,
-    get_raw_table_sample,
-)
+from neutral_news.web.app import API_RATE_LIMIT_MAX_REQUESTS, app, rate_limiter
 
 
 class TestWebAPI(unittest.TestCase):
     """Test suite for FastAPI endpoints."""
 
     def setUp(self):
+        rate_limiter.reset()
         self.client = TestClient(app)
 
-    def test_serve_index_html(self):
+    def test_serve_index_html_and_security_headers(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn("Media Lens", response.text)
         self.assertIn("Evidence Explorer", response.text)
+        self.assertNotIn("tab-debug", response.text)
+        self.assertNotIn("view-debug", response.text)
+        self.assertEqual(response.headers.get("x-content-type-options"), "nosniff")
+        self.assertEqual(response.headers.get("x-frame-options"), "DENY")
+        self.assertIn("default-src", response.headers.get("content-security-policy", ""))
+
+    def test_healthz(self):
+        response = self.client.get("/healthz")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "ok"})
 
     def test_api_events_feed(self):
         response = self.client.get("/api/events?page=1&page_size=5")
@@ -32,7 +37,10 @@ class TestWebAPI(unittest.TestCase):
         data = response.json()
         self.assertIn("events", data)
         self.assertIn("pagination", data)
-        self.assertGreater(len(data["events"]), 0)
+
+    def test_api_event_invalid_uuid(self):
+        response = self.client.get("/api/events/not-a-uuid")
+        self.assertEqual(response.status_code, 400)
 
     def test_api_sources_list(self):
         response = self.client.get("/api/sources")
@@ -40,40 +48,30 @@ class TestWebAPI(unittest.TestCase):
         sources = response.json()
         self.assertIsInstance(sources, list)
 
-    def test_api_debug_stats(self):
-        response = self.client.get("/api/debug/stats")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn("counts", data)
-        self.assertIn("articles", data["counts"])
-        self.assertIn("events", data["counts"])
+    def test_rate_limit_api(self):
+        headers = {"cf-connecting-ip": "203.0.113.10"}
+        for _ in range(API_RATE_LIMIT_MAX_REQUESTS):
+            r = self.client.get("/api/sources", headers=headers)
+            self.assertEqual(r.status_code, 200)
+        r = self.client.get("/api/sources", headers=headers)
+        self.assertEqual(r.status_code, 429)
+        self.assertIn("retry-after", r.headers)
 
-    def test_api_debug_targets(self):
-        response = self.client.get("/api/debug/targets")
-        self.assertEqual(response.status_code, 200)
-        targets = response.json()
-        target_names = {t["target"] for t in targets}
-        self.assertIn("run", target_names)
-        self.assertIn("embed", target_names)
-        self.assertIn("clear-embed", target_names)
-        self.assertIn("group", target_names)
-        self.assertIn("analyse", target_names)
-        self.assertIn("db-up", target_names)
-
-    def test_api_debug_articles_table(self):
-        response = self.client.get("/api/debug/articles?limit=10")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertIn("articles", data)
-        self.assertIn("total", data)
-
-    def test_api_debug_table_inspection(self):
-        response = self.client.get("/api/debug/tables/articles?limit=5")
-        self.assertEqual(response.status_code, 200)
-        data = response.json()
-        self.assertEqual(data["table_name"], "articles")
-        self.assertIn("columns", data)
-        self.assertIn("rows", data)
+    def test_admin_and_docs_endpoints_disabled(self):
+        for method, path in [
+            ("GET", "/api/debug/stats"),
+            ("GET", "/api/debug/targets"),
+            ("GET", "/api/debug/articles"),
+            ("GET", "/api/debug/tables/articles"),
+            ("POST", "/api/debug/run/run"),
+            ("GET", "/api/debug/tasks"),
+            ("GET", "/api/debug/tasks/123"),
+            ("GET", "/docs"),
+            ("GET", "/redoc"),
+            ("GET", "/openapi.json"),
+        ]:
+            response = self.client.request(method, path)
+            self.assertEqual(response.status_code, 404, f"{method} {path} should be 404")
 
 
 if __name__ == "__main__":

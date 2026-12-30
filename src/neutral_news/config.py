@@ -8,4 +8,3 @@ DATABASE_URL = os.getenv(
 
 GEMINI_API_KEY_POOL = os.getenv("GEMINI_API_KEY", "").split(',')
 
-print("API key pool, ", GEMINI_API_KEY_POOL)
