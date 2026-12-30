@@ -11,8 +11,8 @@ import sys
 import psycopg
 import numpy as np
 
-from neutral_news.config import DATABASE_URL
-from neutral_news.embed.distance import compute_distance_between_two_articles
+from media_lens.config import DATABASE_URL
+from media_lens.embed.distance import compute_distance_between_two_articles
 
 
 def print_test_case(test_num: int, title: str, res: dict):

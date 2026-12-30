@@ -25,15 +25,15 @@ import logging
 
 import numpy as np
 
-from neutral_news.db.articles import (
+from media_lens.db.articles import (
     get_event_medoid_ids,
     get_unassigned_embedded_articles,
     link_event_articles,
     save_event_cluster,
     update_event_medoid,
 )
-from neutral_news.embed.cluster import cluster_articles_hac
-from neutral_news.embed.distance import (
+from media_lens.embed.cluster import cluster_articles_hac
+from media_lens.embed.distance import (
     build_distance_matrix_for_articles,
     compute_distance_between_two_articles,
 )

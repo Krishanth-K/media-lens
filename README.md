@@ -139,10 +139,10 @@ make view-db     # inspect recent articles in the database
 ## Project Structure
 
 ```
-neutral-news/
+media-lens/
 ├── main.py                     # Thin entry point — calls pipeline.run()
 ├── src/
-│   └── neutral_news/           # Main package
+│   └── media_lens/             # Main package
 │       ├── config.py           # DATABASE_URL and environment variables
 │       ├── pipeline.py         # Orchestrator: ingest → scrape → embed
 │       ├── db/

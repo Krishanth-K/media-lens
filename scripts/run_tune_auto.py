@@ -143,7 +143,7 @@ def build_stdin() -> str:
 
 
 def main():
-    script = Path("/home/krish/Dev/neutral-news/scripts/tune_clustering.py")
+    script = Path("/home/krish/Dev/media-lens/scripts/tune_clustering.py")
     stdin_data = build_stdin()
 
     print("=" * 70)

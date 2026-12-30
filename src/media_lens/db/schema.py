@@ -1,14 +1,14 @@
 """
 Database schema definition and initialisation.
 
-Manages PostgreSQL extensions, enums, tables, and indexes for neutral_news.
-Run directly (`python -m neutral_news.db.schema`) to initialise the database.
+Manages PostgreSQL extensions, enums, tables, and indexes for media_lens.
+Run directly (`python -m media_lens.db.schema`) to initialise the database.
 """
 
 import psycopg
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
-from neutral_news.config import DATABASE_URL
+from media_lens.config import DATABASE_URL
 
 SCHEMA_SQL = """
 -- Enable required extensions
@@ -161,7 +161,7 @@ def init_db(db_url: str = DATABASE_URL) -> None:
     """
     try:
         conn_params = conninfo_to_dict(db_url)
-        target_db = conn_params.get("dbname", "neutral_news")
+        target_db = conn_params.get("dbname", "media_lens")
 
         conn_params["dbname"] = "postgres"
         admin_url = make_conninfo(**conn_params)

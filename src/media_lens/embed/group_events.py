@@ -20,11 +20,11 @@ import logging
 import sys
 import psycopg
 
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import save_event_clusters
-from neutral_news.embed.cluster import cluster_articles_hac
-from neutral_news.embed.distance import build_distance_matrix
-from neutral_news.embed.incremental import incremental_group_and_persist
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import save_event_clusters
+from media_lens.embed.cluster import cluster_articles_hac
+from media_lens.embed.distance import build_distance_matrix
+from media_lens.embed.incremental import incremental_group_and_persist
 
 log = logging.getLogger(__name__)
 

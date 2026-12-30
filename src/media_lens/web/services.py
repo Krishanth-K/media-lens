@@ -1,4 +1,4 @@
-"""Database query services for the Neutral News / Media Lens web application."""
+"""Database query services for the Media Lens web application."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from collections import defaultdict
 from typing import Any, Dict, List, Optional
 import psycopg
 
-from neutral_news.analyse.analysis import analyse_event
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import (
+from media_lens.analyse.analysis import analyse_event
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import (
     get_all_events,
     get_articles_for_event,
     get_event_analysis,

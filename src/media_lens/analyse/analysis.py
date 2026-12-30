@@ -11,14 +11,14 @@ from __future__ import annotations
 from collections import defaultdict
 from typing import Any
 
-from neutral_news.db.articles import (
+from media_lens.db.articles import (
     get_articles_for_event,
     retrieve_entities_by_article_id,
     retrieve_event_articles_id_by_source,
     retrieve_quotes_for_event,
 )
-from neutral_news.extract.constants import ROLE_LABELS
-from neutral_news.ingest.rss import RSS_FEEDS
+from media_lens.extract.constants import ROLE_LABELS
+from media_lens.ingest.rss import RSS_FEEDS
 
 ALL_ROLES: list[str] = ROLE_LABELS + ["other"]
 

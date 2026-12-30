@@ -50,11 +50,11 @@ help:
 
 db-up:
 	@echo "Starting PostgreSQL with pgvector on port 5433..."
-	@docker start neutral_news_db 2>/dev/null || docker compose up -d db
+	@docker start media_lens_db 2>/dev/null || docker compose up -d db
 
 db-down:
 	@echo "Stopping PostgreSQL container..."
-	@docker stop neutral_news_db 2>/dev/null || docker compose stop db
+	@docker stop media_lens_db 2>/dev/null || docker compose stop db
 
 tunnel-up:
 	@echo "Starting Cloudflare tunnel..."
@@ -74,11 +74,11 @@ down:
 
 init-db:
 	@echo "Initializing database..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.db.schema
+	PYTHONPATH=$(SRC) python3 -m media_lens.db.schema
 
 view-db:
 	@echo "Viewing records in database (limit=$(or $(LIMIT),10))..."
-	PYTHONPATH=$(SRC) python3 -c "from neutral_news.db.articles import view_articles; view_articles(limit=$(or $(LIMIT),10))"
+	PYTHONPATH=$(SRC) python3 -c "from media_lens.db.articles import view_articles; view_articles(limit=$(or $(LIMIT),10))"
 
 run:
 	@echo "Running pipeline..."
@@ -86,17 +86,17 @@ run:
 
 ingest:
 	@echo "Ingesting articles from all RSS feeds$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.ingest.rss --ingest $(if $(LIMIT),--limit $(LIMIT),)
+	PYTHONPATH=$(SRC) python3 -m media_lens.ingest.rss --ingest $(if $(LIMIT),--limit $(LIMIT),)
 
 ingest-rss: ingest
 
 embed:
 	@echo "Running embedding step$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -c "import psycopg; from neutral_news.config import DATABASE_URL; from neutral_news.embed.embedder import embed_pending_articles; conn = psycopg.connect(DATABASE_URL); embed_pending_articles(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
+	PYTHONPATH=$(SRC) python3 -c "import psycopg; from media_lens.config import DATABASE_URL; from media_lens.embed.embedder import embed_pending_articles; conn = psycopg.connect(DATABASE_URL); embed_pending_articles(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
 
 clear-embed:
 	@echo "Clearing embedding table and resetting article embedding status..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.embed.embedder --clear
+	PYTHONPATH=$(SRC) python3 -m media_lens.embed.embedder --clear
 
 reset-embed: clear-embed
 clear-embeddings: clear-embed
@@ -104,19 +104,19 @@ clear-embeddings: clear-embed
 
 extract:
 	@echo "Running entity extraction step$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -c "import psycopg; from neutral_news.config import DATABASE_URL; from neutral_news.extract.entities import extract_named_entities; conn = psycopg.connect(DATABASE_URL); extract_named_entities(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
+	PYTHONPATH=$(SRC) python3 -c "import psycopg; from media_lens.config import DATABASE_URL; from media_lens.extract.entities import extract_named_entities; conn = psycopg.connect(DATABASE_URL); extract_named_entities(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
 
 extract-quotes:
 	@echo "Running quote extraction step$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -c "import psycopg; from neutral_news.config import DATABASE_URL; from neutral_news.extract.quotes import extract_quotes_pipeline; conn = psycopg.connect(DATABASE_URL); extract_quotes_pipeline(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
+	PYTHONPATH=$(SRC) python3 -c "import psycopg; from media_lens.config import DATABASE_URL; from media_lens.extract.quotes import extract_quotes_pipeline; conn = psycopg.connect(DATABASE_URL); extract_quotes_pipeline(conn, limit=$(if $(LIMIT),$(LIMIT),None)); conn.commit(); conn.close()"
 
 group:
 	@echo "Running incremental event grouping (threshold=$(THRESHOLD))..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.embed.group_events --threshold $(THRESHOLD)
+	PYTHONPATH=$(SRC) python3 -m media_lens.embed.group_events --threshold $(THRESHOLD)
 
 group-full:
 	@echo "Running FULL recluster — clears all events and regroups entire corpus (threshold=$(THRESHOLD))..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.embed.group_events --full --threshold $(THRESHOLD)
+	PYTHONPATH=$(SRC) python3 -m media_lens.embed.group_events --full --threshold $(THRESHOLD)
 
 analyse:
 	@echo "Running quote distribution and missing context analysis..."
@@ -130,7 +130,7 @@ test-analysis: analyse
 
 test-rss:
 	@echo "Testing RSS feed poller..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.ingest.rss
+	PYTHONPATH=$(SRC) python3 -m media_lens.ingest.rss
 
 viz:
 	@echo "Visualising embeddings (method=$(METHOD), limit=$(or $(LIMIT),500), threshold=$(THRESHOLD), out=$(OUT))..."
@@ -149,15 +149,15 @@ viz-dash:
 
 explain:
 	@echo "Generating LLM explanations for all eligible multi-source events$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event $(if $(LIMIT),--limit $(LIMIT),)
+	PYTHONPATH=$(SRC) python3 -m media_lens.explain.explain_event $(if $(LIMIT),--limit $(LIMIT),)
 
 explain-force:
 	@echo "Regenerating LLM explanations (force mode)$(if $(LIMIT), (limit=$(LIMIT)),)..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event --force $(if $(LIMIT),--limit $(LIMIT),)
+	PYTHONPATH=$(SRC) python3 -m media_lens.explain.explain_event --force $(if $(LIMIT),--limit $(LIMIT),)
 
 serve:
 	@echo "Starting Media Lens web UI server on http://localhost:8000..."
-	PYTHONPATH=$(SRC) uvicorn neutral_news.web.app:app --host 0.0.0.0 --port 8000 --reload
+	PYTHONPATH=$(SRC) uvicorn media_lens.web.app:app --host 0.0.0.0 --port 8000 --reload
 
 ui: serve
 

@@ -1,6 +1,6 @@
-"""Analyse package for neutral_news."""
+"""Analyse package for media_lens."""
 
-from neutral_news.analyse.analysis import (
+from media_lens.analyse.analysis import (
     analyse_event,
     analyse_missing_context,
     analyse_quote_distribution,

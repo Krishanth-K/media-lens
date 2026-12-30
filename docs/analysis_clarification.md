@@ -6,7 +6,7 @@
 
 ## 1. What Do These Actually Mean?
 
-You planned these in [IDEA.md](file:///home/krish/Dev/neutral-news/IDEA.md#L30-L34) and [TODO.md](file:///home/krish/Dev/neutral-news/TODO.md#L142-L166) — let me reconstruct what you meant and make it concrete.
+You planned these in [IDEA.md](file:///home/krish/Dev/media-lens/IDEA.md#L30-L34) and [TODO.md](file:///home/krish/Dev/media-lens/TODO.md#L142-L166) — let me reconstruct what you meant and make it concrete.
 
 ### Quote Distribution
 
@@ -67,7 +67,7 @@ articles in event → fetch entities per article from `entities` table
 | **It's measurable and comparable** | Numbers per role per source → you can build bar charts, tables, heatmaps. This is what makes it *demoable*. |
 | **It directly serves the project's thesis** | Your project asks "how is the same event portrayed differently?" — who gets quoted IS how events get portrayed differently. Media studies literature backs this: source selection is one of the most well-studied forms of editorial framing. |
 | **It's resume-differentiating** | Structured information extraction + cross-document aggregation is a real NLP/IR problem. It shows you understand data pipelines beyond "call an API". |
-| **Your DB schema already supports it** | The [`quotes`](file:///home/krish/Dev/neutral-news/src/neutral_news/db/schema.py#L66-L73) table (`quote_text`, `speaker`, `role`) is designed exactly for this. |
+| **Your DB schema already supports it** | The [`quotes`](file:///home/krish/Dev/media-lens/src/media_lens/db/schema.py#L66-L73) table (`quote_text`, `speaker`, `role`) is designed exactly for this. |
 
 ### ⚠️ Arguments AGAINST (Quote Distribution)
 
@@ -81,7 +81,7 @@ articles in event → fetch entities per article from `entities` table
 
 | Reason | Why it matters |
 |---|---|
-| **It's almost free — you already have the data** | Your [`entities.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/extract/entities.py) already extracts and stores entities. Missing context is literally set difference operations on data you've already computed. |
+| **It's almost free — you already have the data** | Your [`entities.py`](file:///home/krish/Dev/media-lens/src/media_lens/extract/entities.py) already extracts and stores entities. Missing context is literally set difference operations on data you've already computed. |
 | **It's the most intuitive output for users** | "Article X didn't mention the Supreme Court ruling that 3 other sources discussed" is immediately understandable. No explanation needed. |
 | **It's fully deterministic** | No LLM involved in the analysis. Entity extraction uses spaCy (already built), comparison is set math. This is the purest "not an LLM wrapper" component in your entire project. |
 | **It pairs perfectly with quote distribution** | Quotes answer "whose voice is amplified?" Missing context answers "what information is omitted?" Together they cover the two most important editorial choices. |
@@ -182,12 +182,12 @@ Think of the entire pipeline as three layers, each doing something fundamentally
 
 | Dependency | Status | Location |
 |---|---|---|
-| Event clusters exist | ✅ Algorithm works | [`cluster.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/embed/cluster.py) — HAC with complete linkage, medoid computation |
-| Distance matrix | ✅ Built | [`distance.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/embed/distance.py) — 3-factor weighted distance |
-| Entity extraction | ✅ Working | [`entities.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/extract/entities.py) — spaCy NER, stored in `entities` table |
-| DB schema for quotes | ✅ Created | [`schema.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/db/schema.py#L66-L73) — `quotes(quote_text, speaker, role)` |
-| DB schema for events | ✅ Created | [`schema.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/db/schema.py#L89-L101) — `events` + `event_articles` |
-| DB schema for explanations | ✅ Created | [`schema.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/db/schema.py#L104-L110) — `event_explanations` with JSONB evidence |
+| Event clusters exist | ✅ Algorithm works | [`cluster.py`](file:///home/krish/Dev/media-lens/src/media_lens/embed/cluster.py) — HAC with complete linkage, medoid computation |
+| Distance matrix | ✅ Built | [`distance.py`](file:///home/krish/Dev/media-lens/src/media_lens/embed/distance.py) — 3-factor weighted distance |
+| Entity extraction | ✅ Working | [`entities.py`](file:///home/krish/Dev/media-lens/src/media_lens/extract/entities.py) — spaCy NER, stored in `entities` table |
+| DB schema for quotes | ✅ Created | [`schema.py`](file:///home/krish/Dev/media-lens/src/media_lens/db/schema.py#L66-L73) — `quotes(quote_text, speaker, role)` |
+| DB schema for events | ✅ Created | [`schema.py`](file:///home/krish/Dev/media-lens/src/media_lens/db/schema.py#L89-L101) — `events` + `event_articles` |
+| DB schema for explanations | ✅ Created | [`schema.py`](file:///home/krish/Dev/media-lens/src/media_lens/db/schema.py#L104-L110) — `event_explanations` with JSONB evidence |
 
 ### What's Blocking ❌ — Must Finish First
 
@@ -195,7 +195,7 @@ Think of the entire pipeline as three layers, each doing something fundamentally
 |---|---|---|
 | **Quote extraction (`extract/quotes.py`)** | Quote distribution analysis needs quotes in the DB. No quotes → nothing to count. | **Medium** — design LLM prompt, implement extraction, store results. This is your Phase 3 remaining work. |
 | **Event persistence (`embed/group_events.py`)** | Analysis works *per event*. Without persisted events in the `events` + `event_articles` tables, you can't ask "for event X, give me all articles." | **Small** — the clustering algorithm works; you just need to write the results to DB. |
-| **Wiring entity extraction into pipeline** | Currently `make extract` is a standalone command. Needs to run automatically after scraping so entities are always available. | **Tiny** — one function call in [`pipeline.py`](file:///home/krish/Dev/neutral-news/src/neutral_news/pipeline.py#L63-L84). |
+| **Wiring entity extraction into pipeline** | Currently `make extract` is a standalone command. Needs to run automatically after scraping so entities are always available. | **Tiny** — one function call in [`pipeline.py`](file:///home/krish/Dev/media-lens/src/media_lens/pipeline.py#L63-L84). |
 
 ### What Would Be Nice But Won't Block You ⚡
 

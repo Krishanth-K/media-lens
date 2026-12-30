@@ -12,7 +12,7 @@ import psycopg
 from pgvector.psycopg import register_vector
 from sentence_transformers import SentenceTransformer
 
-from neutral_news.config import DATABASE_URL
+from media_lens.config import DATABASE_URL
 
 # Matches the vector(768) column in article_embeddings
 _MODEL_NAME = "nomic-ai/nomic-embed-text-v1.5"

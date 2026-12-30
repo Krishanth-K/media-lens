@@ -1,6 +1,6 @@
-"""Entry point for the neutral-news pipeline."""
+"""Entry point for the media-lens pipeline."""
 
-from neutral_news.pipeline import run
+from media_lens.pipeline import run
 
 if __name__ == "__main__":
     run()

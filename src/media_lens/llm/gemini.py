@@ -15,12 +15,12 @@ from typing import override
 import google.genai as genai
 from google.genai import types as genai_types
 
-from neutral_news.config import GEMINI_API_KEY_POOL
-from neutral_news.extract.constants import ROLE_LABELS
+from media_lens.config import GEMINI_API_KEY_POOL
+from media_lens.extract.constants import ROLE_LABELS
 
 from google.genai import errors
 
-from neutral_news.llm.base import LLMProvider
+from media_lens.llm.base import LLMProvider
 
 
 class KeyPool:

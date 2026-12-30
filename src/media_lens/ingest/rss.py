@@ -1,5 +1,5 @@
 """
-RSS Feed Polling Module for Neutral News.
+RSS Feed Polling Module for Media Lens.
 
 Fetches and standardises article metadata (headline, article_url, published_at,
 source_name) from configured RSS feeds.
@@ -156,8 +156,8 @@ def ingest_articles(conn=None, limit: int | None = None) -> int:
     import sys
     import psycopg
     from psycopg import errors
-    from neutral_news.config import DATABASE_URL
-    from neutral_news.db.articles import insert_article
+    from media_lens.config import DATABASE_URL
+    from media_lens.db.articles import insert_article
 
     articles = poll_all_feeds()
     print(f"[INGEST] Fetched {len(articles)} items across all RSS feeds.")
@@ -203,7 +203,7 @@ def ingest_articles(conn=None, limit: int | None = None) -> int:
 def main() -> None:
     import argparse
 
-    parser = argparse.ArgumentParser(description="Poll and ingest RSS feeds for Neutral News.")
+    parser = argparse.ArgumentParser(description="Poll and ingest RSS feeds for Media Lens.")
     parser.add_argument(
         "--ingest",
         action="store_true",

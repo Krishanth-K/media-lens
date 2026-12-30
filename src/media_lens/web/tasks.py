@@ -58,7 +58,7 @@ class TaskInfo:
 class TaskManager:
     """Manages background task executions for Makefile commands and maintenance operations."""
 
-    def __init__(self, repo_dir: str = "/home/krish/Dev/neutral-news"):
+    def __init__(self, repo_dir: str = "/home/krish/Dev/media-lens"):
         self.repo_dir = repo_dir
         self.tasks: dict[str, TaskInfo] = {}
         self.target_definitions: dict[str, dict[str, Any]] = {

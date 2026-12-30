@@ -5,8 +5,8 @@ from __future__ import annotations
 import unittest
 from fastapi.testclient import TestClient
 
-from neutral_news.web.app import app
-from neutral_news.web.services import (
+from media_lens.web.app import app
+from media_lens.web.services import (
     get_database_stats,
     get_events_feed,
     get_sources_list,

@@ -12,7 +12,7 @@ Then re-embed:
 
 import psycopg
 
-from neutral_news.config import DATABASE_URL
+from media_lens.config import DATABASE_URL
 
 
 def migrate(db_url: str = DATABASE_URL) -> None:

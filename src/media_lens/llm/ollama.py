@@ -1,8 +1,8 @@
 import json
 import requests
 from .base import LLMProvider
-from neutral_news.extract.constants import ROLE_LABELS
-from neutral_news.config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from media_lens.extract.constants import ROLE_LABELS
+from media_lens.config import OLLAMA_BASE_URL, OLLAMA_MODEL
 
 class OllamaProvider(LLMProvider):
     def __init__(self):

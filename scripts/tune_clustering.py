@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Clustering hyperparameter tuner for neutral-news.
+Clustering hyperparameter tuner for media-lens.
 
 Workflow:
   1. Fetch all articles from a single day (dense with real stories).

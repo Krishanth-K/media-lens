@@ -1,10 +1,10 @@
 services:
   db:
     image: pgvector/pgvector:pg16
-    container_name: neutral_news_db
+    container_name: media_lens_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: neutral_news
+      POSTGRES_DB: media_lens
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
     ports:
@@ -12,7 +12,7 @@ services:
 
   cloudflared:
     image: cloudflare/cloudflared:latest
-    container_name: neutral_news_tunnel
+    container_name: media_lens_tunnel
     restart: unless-stopped
     network_mode: host  # reaches host's localhost:8000 directly (Linux only)
     command: tunnel --no-autoupdate run

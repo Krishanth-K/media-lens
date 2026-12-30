@@ -10,12 +10,12 @@ and error handling patterns.
 
 from __future__ import annotations
 
-from neutral_news.db.articles import (
+from media_lens.db.articles import (
     get_articles_needing_quote_extraction,
     insert_quote,
 )
-from neutral_news.extract.constants import ROLE_LABELS
-from neutral_news.llm import get_llm
+from media_lens.extract.constants import ROLE_LABELS
+from media_lens.llm import get_llm
 
 VALID_ROLES = set(ROLE_LABELS) | {"other"}
 

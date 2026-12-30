@@ -9,7 +9,7 @@ For a given event_id:
   5. Persists the result to event_explanations table
 
 Can also be run as a standalone CLI script:
-    python -m neutral_news.explain.explain_event [--force] [--event-id UUID]
+    python -m media_lens.explain.explain_event [--force] [--event-id UUID]
 """
 
 from __future__ import annotations
@@ -21,16 +21,16 @@ import sys
 
 import psycopg
 
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import (
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import (
     get_all_events,
     get_event_analysis,
     get_event_explanation,
     get_events_needing_explanation,
     upsert_event_explanation,
 )
-from neutral_news.explain.prompt import build_prompt
-from neutral_news.llm import get_llm
+from media_lens.explain.prompt import build_prompt
+from media_lens.llm import get_llm
 
 log = logging.getLogger(__name__)
 
@@ -96,7 +96,7 @@ def explain_event(
         missing_context = analysis.get("missing_context") or {}
     else:
         # Fall back to live analysis if not yet persisted
-        from neutral_news.analyse import analyse_event
+        from media_lens.analyse import analyse_event
         live = analyse_event(event_id, conn=conn)
         quote_distribution = live.get("quote_distribution") or {}
         missing_context = live.get("missing_context") or {}

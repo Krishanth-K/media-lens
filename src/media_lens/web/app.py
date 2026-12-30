@@ -1,4 +1,4 @@
-"""FastAPI web application for Media Lens (Neutral News)."""
+"""FastAPI web application for Media Lens."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from neutral_news.web.services import (
+from media_lens.web.services import (
     get_database_stats,
     get_debug_articles_table,
     get_event_detail_with_analysis,
@@ -19,7 +19,7 @@ from neutral_news.web.services import (
     get_raw_table_sample,
     get_sources_list,
 )
-from neutral_news.web.tasks import task_manager
+from media_lens.web.tasks import task_manager
 
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
@@ -224,4 +224,4 @@ async def get_task_status(task_id: str):
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run("neutral_news.web.app:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("media_lens.web.app:app", host="0.0.0.0", port=8000, reload=True)

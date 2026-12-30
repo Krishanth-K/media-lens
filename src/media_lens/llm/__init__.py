@@ -1,4 +1,4 @@
-from neutral_news.config import LLM_PROVIDER
+from media_lens.config import LLM_PROVIDER
 
 _instances = {}
 

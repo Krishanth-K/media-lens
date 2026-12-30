@@ -45,7 +45,7 @@ Picks up articles with `scrape_status = 'pending'`, fetches the full web page, e
 ### Tasks
 
 - [x] **Choose an article extraction library** → `trafilatura` + custom domain extractors
-- [x] Write `src/neutral_news/ingest/scraper.py`
+- [x] Write `src/media_lens/ingest/scraper.py`
   - [x] For each article: fetch HTML → extract clean body text via domain extractors or trafilatura fallback
   - [x] `UPDATE articles SET full_text = ..., scraped_at = NOW(), scrape_status = 'completed'`
   - [x] Handle failures: set `scrape_error`, set status to `'failed'`
@@ -80,13 +80,13 @@ For each `completed` article, extract:
 ### Tasks
 
 - [x] Install spaCy + download English transformer model (`en_core_web_trf`)
-- [x] Write `src/neutral_news/extract/entities.py`
+- [x] Write `src/media_lens/extract/entities.py`
   - [x] Load article full text → run spaCy NER on relevant labels (`PERSON`, `ORG`, `GPE`, `LOC`, `EVENT`, `LAW`, `NORP`)
   - [x] Store extracted entities in dedicated `entities` table (`article_id`, `text`, `label`)
   - [x] Manage `entity_extraction_status` on `articles`
 - [x] Add `make extract [N]` target to Makefile
 - [x] Wire entity extraction into `pipeline.py` after scraping
-- [ ] Write `src/neutral_news/extract/quotes.py`
+- [ ] Write `src/media_lens/extract/quotes.py`
   - [ ] Design LLM prompt: given article text, extract structured JSON of `{quote_text, speaker, role}`
   - [ ] Define abstract LLM interface (so you can swap providers later)
   - [ ] Insert results into `quotes` table
@@ -110,7 +110,7 @@ For each `completed` article, extract:
 ### Tasks
 
 - [x] Install `sentence-transformers` & dependencies
-- [x] Write `src/neutral_news/embed/embedder.py`
+- [x] Write `src/media_lens/embed/embedder.py`
   - [x] Load `nomic-ai/nomic-embed-text-v1.5` model (768-dim — matches `vector(768)` in DB schema)
   - [x] Apply task prefix (`search_document: `)
   - [x] For each `completed` article without an embedding: generate embedding
@@ -118,16 +118,16 @@ For each `completed` article, extract:
   - [x] Wire into `pipeline.py` as stage 4
   - [x] Add `make embed [N]` target to Makefile
 - [x] Test: run pipeline end-to-end; verify `article_embeddings` rows are populated
-- [x] Write `src/neutral_news/embed/distance.py`
+- [x] Write `src/media_lens/embed/distance.py`
   - [x] Compute composite pairwise distance matrix ($0.55 \cdot \text{embedding} + 0.25 \cdot \text{time} + 0.20 \cdot \text{entity}$)
   - [x] Test pairwise distance on article pairs (`scripts/test_distance_matrix.py`)
-- [x] Write `src/neutral_news/embed/cluster.py`
+- [x] Write `src/media_lens/embed/cluster.py`
   - [x] Implement Hierarchical Agglomerative Clustering (HAC) with complete/average linkage
   - [x] Compute cluster medoid for representative article selection
 - [x] Build 2D embedding space visualization & tuning tools
   - [x] UMAP / t-SNE reduction with cluster boundary polygons (`scripts/viz_embeddings.py`, `make viz`)
   - [x] Interactive Dash app with live threshold slider (`make viz-dash`)
-- [x] Write event persistence logic (`src/neutral_news/embed/group_events.py` or `persist_events()`)
+- [x] Write event persistence logic (`src/media_lens/embed/group_events.py` or `persist_events()`)
   - [x] Create `events` rows with generated titles (e.g. from cluster medoid headline)
   - [x] Insert `event_articles` mappings
   - [ ] Handle incremental updates: new articles joining existing events
@@ -150,15 +150,15 @@ For each event (group of articles), compute:
 
 ### Tasks
 
-- [x] Write quote distribution analysis in `src/neutral_news/analyse/analysis.py`
+- [x] Write quote distribution analysis in `src/media_lens/analyse/analysis.py`
   - [x] For a given `event_id`, fetch all `quotes` for each article in the event
   - [x] Aggregate by `role`: count per source/article per role
   - [x] Output: `{event_id, sources_analyzed, by_source: {total_quotes, counts, proportions, dominant_role, omitted_roles, quotes}}`
-- [x] Write missing context analysis in `src/neutral_news/analyse/analysis.py`
+- [x] Write missing context analysis in `src/media_lens/analyse/analysis.py`
   - [x] For a given `event_id`, fetch entities for each article/source in the event
   - [x] Universal entity set union and per-source set difference calculation
   - [x] Output: `{event_id, sources_analyzed, universal_entity_count, missing_by_source: {present_count, missing_count, missing_entities, present_entities}}`
-- [x] Write combined orchestrator `analyse_event()` in `src/neutral_news/analyse/analysis.py`
+- [x] Write combined orchestrator `analyse_event()` in `src/media_lens/analyse/analysis.py`
 - [x] Add `make analyse` target to Makefile
 - [ ] Wire analysis into `pipeline.py` / Phase 6 (LLM explanation layer)
 - [x] Test: `scripts/test_analysis.py` for verifying structured analysis evidence
@@ -175,11 +175,11 @@ Takes the **structured evidence** (quote counts, missing entity lists) and gener
 
 ### Tasks
 
-- [ ] Write `src/neutral_news/explain/llm_interface.py`
+- [ ] Write `src/media_lens/explain/llm_interface.py`
   - [ ] Abstract interface: `explain(evidence: dict) -> str`
   - [ ] Implement concrete adapter (Gemini / OpenAI / Ollama — decide later)
   - [ ] Prompt design: given quote distribution counts + missing context list, produce a clear, neutral narrative
-- [ ] Write `src/neutral_news/explain/explain_event.py`
+- [ ] Write `src/media_lens/explain/explain_event.py`
   - [ ] For a given `event_id`, fetch analysis results
   - [ ] Call LLM interface to generate explanation
   - [ ] Store result in `event_explanations` table (with `evidence` JSONB column)
@@ -200,7 +200,7 @@ Expose the data via a FastAPI REST API. Build a frontend that shows side-by-side
 
 ### Tasks
 
-- [ ] Write `src/neutral_news/api/app.py` (FastAPI)
+- [ ] Write `src/media_lens/api/app.py` (FastAPI)
   - [ ] `GET /events` — list all events with metadata
   - [ ] `GET /events/{event_id}` — event detail: articles, quote distribution, missing context, explanation
   - [ ] `GET /articles/{article_id}` — single article detail

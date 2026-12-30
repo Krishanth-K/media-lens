@@ -10,9 +10,9 @@ from __future__ import annotations
 import argparse
 import psycopg
 
-from neutral_news.analyse import analyse_event, analyse_quote_distribution, analyse_missing_context
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import get_all_events, upsert_event_analysis
+from media_lens.analyse import analyse_event, analyse_quote_distribution, analyse_missing_context
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import get_all_events, upsert_event_analysis
 
 
 def main() -> None:

@@ -10,7 +10,7 @@ import logging
 import psycopg
 from psycopg.errors import UniqueViolation
 
-from neutral_news.config import DATABASE_URL
+from media_lens.config import DATABASE_URL
 
 log = logging.getLogger(__name__)
 

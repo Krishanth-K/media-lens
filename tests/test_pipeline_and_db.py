@@ -1,5 +1,5 @@
 """
-Comprehensive automated test suite for neutral-news.
+Comprehensive automated test suite for media-lens.
 
 Covers:
 1. Database Schema & Table structure
@@ -15,8 +15,8 @@ import unittest
 import psycopg
 import numpy as np
 
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import (
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import (
     insert_article,
     insert_entity,
     insert_quote,
@@ -31,12 +31,12 @@ from neutral_news.db.articles import (
     get_event_analysis,
     clear_embeddings,
 )
-from neutral_news.analyse.analysis import (
+from media_lens.analyse.analysis import (
     analyse_quote_distribution,
     analyse_missing_context,
     analyse_event,
 )
-from neutral_news.embed.cluster import cluster_articles_hac
+from media_lens.embed.cluster import cluster_articles_hac
 
 
 class TestDatabaseAndSchema(unittest.TestCase):
@@ -249,7 +249,7 @@ class TestArticlesAndAnalysisCRUD(unittest.TestCase):
 
     def test_ingest_articles(self):
         from unittest.mock import patch
-        from neutral_news.ingest.rss import ingest_articles
+        from media_lens.ingest.rss import ingest_articles
 
         mock_feed = [
             {
@@ -266,7 +266,7 @@ class TestArticlesAndAnalysisCRUD(unittest.TestCase):
             },
         ]
         try:
-            with patch("neutral_news.ingest.rss.poll_all_feeds", return_value=mock_feed):
+            with patch("media_lens.ingest.rss.poll_all_feeds", return_value=mock_feed):
                 # Test with limit=1
                 count = ingest_articles(conn=self.conn, limit=1)
                 self.assertEqual(count, 1)

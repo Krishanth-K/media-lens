@@ -10,8 +10,8 @@ import os
 
 sys.path.insert(0, "src")
 
-from neutral_news.extract.constants import ROLE_LABELS
-from neutral_news.config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from media_lens.extract.constants import ROLE_LABELS
+from media_lens.config import OLLAMA_BASE_URL, OLLAMA_MODEL
 
 # ── Sample article ────────────────────────────────────────────────────────────
 ARTICLE = """
@@ -84,7 +84,7 @@ Article:
 def call_gemini_raw():
     try:
         import google.genai as genai
-        from neutral_news.config import GEMINI_API_KEY_POOL
+        from media_lens.config import GEMINI_API_KEY_POOL
         client = genai.Client(api_key=GEMINI_API_KEY_POOL[0])
         prompt = f"""Extract all direct and indirect quotes from the news article below.
     For each quote, identify the speaker's name and their role.

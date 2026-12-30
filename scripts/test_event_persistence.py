@@ -3,14 +3,14 @@ Test script for event and event_articles persistence and querying.
 """
 
 import psycopg
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import (
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import (
     save_event_cluster,
     save_event_clusters,
     get_event_by_article_id,
     get_articles_for_event,
 )
-from neutral_news.embed.group_events import group_and_persist_events
+from media_lens.embed.group_events import group_and_persist_events
 
 
 def test_event_crud():

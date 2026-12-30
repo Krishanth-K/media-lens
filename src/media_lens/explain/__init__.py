@@ -6,6 +6,6 @@ and generates a human-readable, neutral narrative via Gemini Flash.
 The LLM narrates facts — it does NOT analyse or score bias.
 """
 
-from neutral_news.explain.explain_event import explain_all_events, explain_event
+from media_lens.explain.explain_event import explain_all_events, explain_event
 
 __all__ = ["explain_event", "explain_all_events"]

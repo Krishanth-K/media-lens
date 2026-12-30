@@ -2,22 +2,22 @@ import sys
 import psycopg
 from psycopg import errors
 
-from neutral_news.analyse import analyse_event
-from neutral_news.config import DATABASE_URL
-from neutral_news.db.articles import (
+from media_lens.analyse import analyse_event
+from media_lens.config import DATABASE_URL
+from media_lens.db.articles import (
     get_all_events,
     get_pending_articles,
     insert_article,
     update_article_text,
     upsert_event_analysis,
 )
-from neutral_news.embed.embedder import embed_pending_articles
-from neutral_news.embed.group_events import group_and_persist_events
-from neutral_news.explain.explain_event import explain_all_events
-from neutral_news.extract.quotes import extract_quotes_pipeline
-from neutral_news.extract.entities import extract_named_entities
-from neutral_news.ingest.rss import ingest_articles, poll_all_feeds
-from neutral_news.ingest.scraper import extract_text_from_url
+from media_lens.embed.embedder import embed_pending_articles
+from media_lens.embed.group_events import group_and_persist_events
+from media_lens.explain.explain_event import explain_all_events
+from media_lens.extract.quotes import extract_quotes_pipeline
+from media_lens.extract.entities import extract_named_entities
+from media_lens.ingest.rss import ingest_articles, poll_all_feeds
+from media_lens.ingest.scraper import extract_text_from_url
 
 
 def _scrape_pending_articles(conn, batch_size: int = 50) -> None:

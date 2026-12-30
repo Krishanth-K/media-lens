@@ -29,7 +29,7 @@ import psycopg
 from scipy.interpolate import splprep, splev
 from scipy.spatial import ConvexHull
 
-from neutral_news.embed.cluster import cluster_articles_hac
+from media_lens.embed.cluster import cluster_articles_hac
 
 
 # ── lazy imports so missing deps give a clear error message ──────────────────
@@ -616,7 +616,7 @@ def build_plot(
 
 
 def main() -> None:
-    from neutral_news.config import DATABASE_URL  # noqa: PLC0415
+    from media_lens.config import DATABASE_URL  # noqa: PLC0415
 
     parser = argparse.ArgumentParser(
         description="Visualise article embeddings in 2D with HAC cluster boundaries."
