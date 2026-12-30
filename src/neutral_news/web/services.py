@@ -337,6 +337,7 @@ def get_database_stats() -> dict[str, Any]:
                 "events",
                 "event_articles",
                 "event_analysis",
+                "event_explanations",
             ]:
                 cur.execute(f"SELECT COUNT(*) FROM {tbl};")
                 counts[tbl] = cur.fetchone()[0]
@@ -347,7 +348,33 @@ def get_database_stats() -> dict[str, Any]:
             )
             scrape_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
 
+            # Total scraped articles with full_text
+            cur.execute(
+                "SELECT COUNT(*) FROM articles WHERE scrape_status = 'completed' AND full_text IS NOT NULL;"
+            )
+            scraped_articles_count = cur.fetchone()[0]
+
             # Entity extraction breakdown
+            cur.execute(
+                """
+                SELECT 
+                    COUNT(*) FILTER (WHERE entity_extraction_status = 'completed') as completed,
+                    COUNT(*) FILTER (WHERE entity_extraction_status = 'failed') as failed,
+                    COUNT(*) FILTER (WHERE entity_extraction_status IS NULL OR entity_extraction_status = 'pending') as pending
+                FROM articles
+                WHERE scrape_status = 'completed' AND full_text IS NOT NULL;
+                """
+            )
+            ent_row = cur.fetchone()
+            entity_progress = {
+                "completed": ent_row[0] or 0,
+                "failed": ent_row[1] or 0,
+                "pending": ent_row[2] or 0,
+                "total_eligible": scraped_articles_count,
+                "total_articles": counts["articles"],
+                "total_entities": counts["entities"],
+            }
+
             cur.execute(
                 """
                 SELECT COALESCE(entity_extraction_status, 'pending'), COUNT(*) 
@@ -358,6 +385,26 @@ def get_database_stats() -> dict[str, Any]:
             entity_statuses = {str(r[0]): r[1] for r in cur.fetchall()}
 
             # Quote extraction breakdown
+            cur.execute(
+                """
+                SELECT 
+                    COUNT(*) FILTER (WHERE quote_extraction_status = 'completed') as completed,
+                    COUNT(*) FILTER (WHERE quote_extraction_status = 'failed') as failed,
+                    COUNT(*) FILTER (WHERE quote_extraction_status IS NULL OR quote_extraction_status = 'pending') as pending
+                FROM articles
+                WHERE scrape_status = 'completed' AND full_text IS NOT NULL;
+                """
+            )
+            q_row = cur.fetchone()
+            quote_progress = {
+                "completed": q_row[0] or 0,
+                "failed": q_row[1] or 0,
+                "pending": q_row[2] or 0,
+                "total_eligible": scraped_articles_count,
+                "total_articles": counts["articles"],
+                "total_quotes": counts["quotes"],
+            }
+
             cur.execute(
                 """
                 SELECT COALESCE(quote_extraction_status, 'pending'), COUNT(*) 
@@ -391,6 +438,50 @@ def get_database_stats() -> dict[str, Any]:
             )
             multi_source_events_count = cur.fetchone()[0]
 
+            # Explanations completed for multi-source events
+            cur.execute(
+                """
+                SELECT COUNT(DISTINCT ee.event_id)
+                FROM event_explanations ee
+                JOIN (
+                    SELECT ea.event_id
+                    FROM event_articles ea
+                    JOIN articles a ON ea.article_id = a.id
+                    GROUP BY ea.event_id
+                    HAVING COUNT(DISTINCT a.source_name) > 1
+                ) multi ON ee.event_id = multi.event_id;
+                """
+            )
+            explained_events_count = cur.fetchone()[0]
+            explanation_progress = {
+                "completed": explained_events_count,
+                "total_eligible": multi_source_events_count,
+                "pending": max(0, multi_source_events_count - explained_events_count),
+                "total_events": counts["events"],
+                "total_explanations": counts["event_explanations"],
+            }
+
+            # Analysis completed for multi-source events
+            cur.execute(
+                """
+                SELECT COUNT(DISTINCT ea_tbl.event_id)
+                FROM event_analysis ea_tbl
+                JOIN (
+                    SELECT ea.event_id
+                    FROM event_articles ea
+                    JOIN articles a ON ea.article_id = a.id
+                    GROUP BY ea.event_id
+                    HAVING COUNT(DISTINCT a.source_name) > 1
+                ) multi ON ea_tbl.event_id = multi.event_id;
+                """
+            )
+            analyzed_events_count = cur.fetchone()[0]
+            analysis_progress = {
+                "completed": analyzed_events_count,
+                "total_eligible": multi_source_events_count,
+                "pending": max(0, multi_source_events_count - analyzed_events_count),
+            }
+
             # Database disk size
             cur.execute("SELECT pg_size_pretty(pg_database_size(current_database()));")
             db_size = cur.fetchone()[0]
@@ -403,6 +494,10 @@ def get_database_stats() -> dict[str, Any]:
                 "embedding_statuses": embedding_statuses,
                 "multi_source_events_count": multi_source_events_count,
                 "db_size": db_size,
+                "quote_progress": quote_progress,
+                "entity_progress": entity_progress,
+                "explanation_progress": explanation_progress,
+                "analysis_progress": analysis_progress,
             }
 
 

@@ -26,6 +26,7 @@ from neutral_news.db.articles import (
     get_all_events,
     get_event_analysis,
     get_event_explanation,
+    get_events_needing_explanation,
     upsert_event_explanation,
 )
 from neutral_news.explain.prompt import build_prompt
@@ -46,17 +47,34 @@ def _get_event_title(event_id: str, conn) -> str | None:
         return row[0] if row else None
 
 
-def explain_event(event_id: str, conn, force: bool = False) -> str | None:
+def explain_event(
+    event_id: str,
+    conn=None,
+    force: bool = False,
+    provider_name: str | None = None,
+) -> str | None:
     """Generate and persist an LLM explanation for a single event.
 
     Args:
         event_id: UUID string of the event to explain.
-        conn: Active psycopg connection.
+        conn: Active psycopg connection (optional; connects using DATABASE_URL if None).
         force: If True, regenerate even if an explanation already exists.
+        provider_name: Optional LLM provider name ('gemini', 'ollama'). Defaults to configured.
 
     Returns:
         The generated explanation text, or None if skipped/failed.
     """
+    if conn is None:
+        with psycopg.connect(DATABASE_URL) as connection:
+            res = explain_event(
+                event_id,
+                conn=connection,
+                force=force,
+                provider_name=provider_name,
+            )
+            connection.commit()
+            return res
+
     # 1. Check for existing explanation
     if not force:
         existing = get_event_explanation(event_id, conn=conn)
@@ -101,7 +119,7 @@ def explain_event(event_id: str, conn, force: bool = False) -> str | None:
         missing_context=missing_context,
     )
 
-    llm = get_llm(provider_name="gemini")
+    llm = get_llm(provider_name=provider_name)
     explanation_text = llm.generate_explanation(prompt)
     if not explanation_text:
         log.warning("LLM returned empty explanation for event %s.", event_id)
@@ -122,35 +140,104 @@ def explain_event(event_id: str, conn, force: bool = False) -> str | None:
     return explanation_text
 
 
-def explain_all_events(conn, force: bool = False) -> int:
-    """Generate explanations for all eligible events.
+def explain_all_events(
+    conn=None,
+    force: bool = False,
+    limit: int | None = None,
+    batch_size: int = 25,
+    provider_name: str | None = None,
+) -> int:
+    """Generate explanations for eligible multi-source events in batches.
+
+    Persists explanations to the database after each batch (default batch size: 25)
+    so progress is not lost if interrupted or on error. Uses savepoints per event
+    so a single failed event does not abort the batch.
 
     Args:
-        conn: Active psycopg connection.
+        conn: Active psycopg connection (optional; connects using DATABASE_URL if None).
         force: If True, regenerate explanations even for events that have one.
+        limit: Optional maximum number of explanations to generate.
+        batch_size: Number of events to process per batch before committing to DB.
+        provider_name: LLM provider to use (default: None, falls back to config).
 
     Returns:
         Number of explanations generated.
     """
-    events = get_all_events(conn=conn)
+    if conn is None:
+        with psycopg.connect(DATABASE_URL) as connection:
+            return explain_all_events(
+                conn=connection,
+                force=force,
+                limit=limit,
+                batch_size=batch_size,
+                provider_name=provider_name,
+            )
+
+    eligible_events = get_events_needing_explanation(
+        conn=conn,
+        force=force,
+        min_sources=MIN_SOURCES_FOR_EXPLANATION,
+        limit=limit,
+    )
+
+    if not eligible_events:
+        print("[EXPLAIN] No eligible multi-source events found needing explanation.")
+        return 0
+
+    total_events = len(eligible_events)
+    total_batches = (total_events + batch_size - 1) // batch_size
+    print(
+        f"[EXPLAIN] Found {total_events} eligible multi-source event(s) to process "
+        f"in batches of {batch_size} ({total_batches} batch(es))"
+        f"{' (force mode)' if force else ''}."
+    )
+
     generated = 0
     skipped = 0
+    failed = 0
 
-    for event in events:
-        event_id = event["id"]
-        try:
-            result = explain_event(event_id, conn=conn, force=force)
-            if result is not None:
-                print(f"  ✓ Explained event: {event.get('title', event_id)[:70]}")
-                generated += 1
-            else:
-                skipped += 1
-        except Exception as e:
-            print(f"  ✗ Failed for event {event_id}: {e}")
-            conn.rollback()
+    for i in range(0, total_events, batch_size):
+        batch = eligible_events[i : i + batch_size]
+        batch_num = (i // batch_size) + 1
+        print(f"\n[EXPLAIN] --- Batch {batch_num}/{total_batches} ({len(batch)} events) ---")
 
-    conn.commit()
-    print(f"[EXPLAIN] Done. Generated {generated} explanation(s), skipped {skipped}.")
+        for event in batch:
+            event_id = event["id"]
+            try:
+                # Sub-transaction savepoint isolates individual event failures
+                with conn.transaction():
+                    result = explain_event(
+                        event_id,
+                        conn=conn,
+                        force=force,
+                        provider_name=provider_name,
+                    )
+                if result is not None:
+                    print(f"  ✓ Explained event: {event.get('title', event_id)[:70]}")
+                    generated += 1
+                else:
+                    skipped += 1
+            except Exception as e:
+                print(f"  ✗ Failed for event {event_id}: {e}")
+                failed += 1
+
+            if limit is not None and generated >= limit:
+                break
+
+        # Persist and commit this batch to the database immediately
+        conn.commit()
+        print(
+            f"[EXPLAIN] Committed batch {batch_num} to DB "
+            f"({generated} generated so far, {failed} failed, {skipped} skipped)."
+        )
+
+        if limit is not None and generated >= limit:
+            break
+
+    print(
+        f"\n[EXPLAIN] Done. Generated {generated} explanation(s), "
+        f"skipped {skipped}, failed {failed}."
+    )
     return generated
 
 
@@ -168,21 +255,48 @@ def main() -> None:
         metavar="UUID",
         help="Explain a single event by ID (default: all eligible events).",
     )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Limit number of events to explain.",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=25,
+        help="Batch size for DB persistence commits (default: 25).",
+    )
+    parser.add_argument(
+        "--provider",
+        type=str,
+        default=None,
+        help="LLM provider name ('gemini', 'ollama'). Defaults to config.",
+    )
     args = parser.parse_args()
 
     try:
         with psycopg.connect(DATABASE_URL) as conn:
             if args.event_id:
-                result = explain_event(args.event_id, conn=conn, force=args.force)
+                result = explain_event(
+                    args.event_id,
+                    conn=conn,
+                    force=args.force,
+                    provider_name=args.provider,
+                )
+                conn.commit()
                 if result:
                     print(f"[EXPLAIN] Generated explanation:\n\n{result}")
                 else:
                     print("[EXPLAIN] No explanation generated (skipped or failed).")
-                conn.commit()
             else:
-                print(f"[EXPLAIN] Generating explanations for all eligible events"
-                      f"{' (force mode)' if args.force else ''}...")
-                explain_all_events(conn, force=args.force)
+                explain_all_events(
+                    conn=conn,
+                    force=args.force,
+                    limit=args.limit,
+                    batch_size=args.batch_size,
+                    provider_name=args.provider,
+                )
     except psycopg.OperationalError as exc:
         print(f"[FATAL] Database connection failed: {exc}")
         sys.exit(1)

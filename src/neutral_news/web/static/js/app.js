@@ -614,17 +614,88 @@ async function loadDebugStats() {
     const data = await res.json();
 
     const counts = data.counts || {};
-    document.getElementById('stat-articles').textContent = (counts.articles || 0).toLocaleString();
-    document.getElementById('stat-articles-sub').textContent = `${data.scrape_statuses?.completed || 0} scraped • ${data.scrape_statuses?.failed || 0} failed`;
+    const totalArticles = counts.articles || 0;
+    const qProg = data.quote_progress || {};
+    const eProg = data.entity_progress || {};
+    const expProg = data.explanation_progress || {};
+    const aProg = data.analysis_progress || {};
 
-    document.getElementById('stat-events').textContent = (counts.events || 0).toLocaleString();
-    document.getElementById('stat-events-sub').textContent = `${data.multi_source_events_count || 0} cross-source comparisons`;
+    // 1. Article Scraping (completed / total articles)
+    const elArticles = document.getElementById('stat-articles');
+    const scrapedDone = data.scrape_statuses?.completed || 0;
+    if (elArticles) {
+      elArticles.textContent = `${scrapedDone.toLocaleString()} / ${totalArticles.toLocaleString()}`;
+    }
+    const elArticlesSub = document.getElementById('stat-articles-sub');
+    if (elArticlesSub) {
+      const scrapeFailed = data.scrape_statuses?.failed || 0;
+      const scrapePending = Math.max(0, totalArticles - scrapedDone - scrapeFailed);
+      elArticlesSub.textContent = `${scrapePending.toLocaleString()} pending • ${scrapeFailed.toLocaleString()} failed • ${scrapedDone.toLocaleString()} full text`;
+    }
 
-    document.getElementById('stat-quotes').textContent = (counts.quotes || 0).toLocaleString();
-    document.getElementById('stat-quotes-sub').textContent = `From ${data.quote_statuses?.completed || 0} articles`;
+    // 2. Clustered Events
+    const elEvents = document.getElementById('stat-events');
+    if (elEvents) {
+      elEvents.textContent = (counts.events || 0).toLocaleString();
+    }
+    const elEventsSub = document.getElementById('stat-events-sub');
+    if (elEventsSub) {
+      elEventsSub.textContent = `${(data.multi_source_events_count || 0).toLocaleString()} cross-source comparisons`;
+    }
 
-    document.getElementById('stat-entities').textContent = (counts.entities || 0).toLocaleString();
-    document.getElementById('stat-entities-sub').textContent = `DB Disk: ${data.db_size || 'N/A'}`;
+    // 3. Quote Extraction (finished / total articles)
+    const elQuotes = document.getElementById('stat-quotes');
+    if (elQuotes) {
+      const qDone = qProg.completed ?? (data.quote_statuses?.completed || 0);
+      elQuotes.textContent = `${qDone.toLocaleString()} / ${totalArticles.toLocaleString()}`;
+    }
+    const elQuotesSub = document.getElementById('stat-quotes-sub');
+    if (elQuotesSub) {
+      const qPending = qProg.pending ?? (data.quote_statuses?.pending || 0);
+      const qFailed = qProg.failed ?? (data.quote_statuses?.failed || 0);
+      const qExtracted = (counts.quotes || 0).toLocaleString();
+      elQuotesSub.textContent = `${qPending.toLocaleString()} pending • ${qFailed.toLocaleString()} failed • ${qExtracted} quotes`;
+    }
+
+    // 4. NER Extraction (finished / total articles)
+    const elEntities = document.getElementById('stat-entities');
+    if (elEntities) {
+      const eDone = eProg.completed ?? (data.entity_statuses?.completed || 0);
+      elEntities.textContent = `${eDone.toLocaleString()} / ${totalArticles.toLocaleString()}`;
+    }
+    const elEntitiesSub = document.getElementById('stat-entities-sub');
+    if (elEntitiesSub) {
+      const ePending = eProg.pending ?? (data.entity_statuses?.pending || 0);
+      const eFailed = eProg.failed ?? (data.entity_statuses?.failed || 0);
+      const eExtracted = (counts.entities || 0).toLocaleString();
+      elEntitiesSub.textContent = `${ePending.toLocaleString()} pending • ${eFailed.toLocaleString()} failed • ${eExtracted} entities`;
+    }
+
+    // 5. AI Explanations (finished / total eligible)
+    const elExplain = document.getElementById('stat-explanations');
+    if (elExplain) {
+      const expDone = expProg.completed ?? 0;
+      const expTotal = expProg.total_eligible ?? (data.multi_source_events_count || 0);
+      elExplain.textContent = `${expDone.toLocaleString()} / ${expTotal.toLocaleString()}`;
+    }
+    const elExplainSub = document.getElementById('stat-explanations-sub');
+    if (elExplainSub) {
+      const expPending = expProg.pending ?? 0;
+      elExplainSub.textContent = `${expPending.toLocaleString()} pending eligible (multi-source)`;
+    }
+
+    // 6. Cross-Source Analysis (finished / total eligible)
+    const elAnalysis = document.getElementById('stat-analysis');
+    if (elAnalysis) {
+      const aDone = aProg.completed ?? (counts.event_analysis || 0);
+      const aTotal = aProg.total_eligible ?? (data.multi_source_events_count || 0);
+      elAnalysis.textContent = `${aDone.toLocaleString()} / ${aTotal.toLocaleString()}`;
+    }
+    const elAnalysisSub = document.getElementById('stat-analysis-sub');
+    if (elAnalysisSub) {
+      const aPending = aProg.pending ?? 0;
+      elAnalysisSub.textContent = `${aPending.toLocaleString()} pending • DB Disk: ${data.db_size || 'N/A'}`;
+    }
   } catch (err) {
     console.error('Failed to load debug stats:', err);
   }

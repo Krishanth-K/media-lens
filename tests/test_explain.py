@@ -130,13 +130,17 @@ class TestExplainEvent(unittest.TestCase):
 
     @patch("neutral_news.explain.explain_event.get_event_explanation", return_value=None)
     @patch("neutral_news.explain.explain_event.get_event_analysis")
-    @patch("neutral_news.explain.explain_event.generate_explanation", return_value="Mocked explanation text.")
+    @patch("neutral_news.explain.explain_event.get_llm")
     @patch("neutral_news.explain.explain_event.upsert_event_explanation")
     def test_explain_event_generates_and_persists(
-        self, mock_upsert, mock_generate, mock_analysis, mock_get_expl
+        self, mock_upsert, mock_get_llm, mock_analysis, mock_get_expl
     ):
         """explain_event() should call the LLM and upsert the result."""
         from neutral_news.explain.explain_event import explain_event
+
+        mock_llm = MagicMock()
+        mock_llm.generate_explanation.return_value = "Mocked explanation text."
+        mock_get_llm.return_value = mock_llm
 
         # Provide enough analysis data for 2+ sources
         mock_analysis.return_value = {
@@ -164,7 +168,7 @@ class TestExplainEvent(unittest.TestCase):
         result = explain_event("test-uuid", conn=conn)
 
         self.assertEqual(result, "Mocked explanation text.")
-        mock_generate.assert_called_once()
+        mock_llm.generate_explanation.assert_called_once()
         mock_upsert.assert_called_once()
 
     @patch("neutral_news.explain.explain_event.get_event_explanation", return_value="Existing explanation.")
@@ -179,11 +183,15 @@ class TestExplainEvent(unittest.TestCase):
 
     @patch("neutral_news.explain.explain_event.get_event_explanation", return_value="Existing explanation.")
     @patch("neutral_news.explain.explain_event.get_event_analysis")
-    @patch("neutral_news.explain.explain_event.generate_explanation", return_value="New explanation.")
+    @patch("neutral_news.explain.explain_event.get_llm")
     @patch("neutral_news.explain.explain_event.upsert_event_explanation")
-    def test_explain_event_force_regenerates(self, mock_upsert, mock_generate, mock_analysis, mock_get_expl):
+    def test_explain_event_force_regenerates(self, mock_upsert, mock_get_llm, mock_analysis, mock_get_expl):
         """explain_event(force=True) should regenerate even when explanation exists."""
         from neutral_news.explain.explain_event import explain_event
+
+        mock_llm = MagicMock()
+        mock_llm.generate_explanation.return_value = "New explanation."
+        mock_get_llm.return_value = mock_llm
 
         mock_analysis.return_value = {
             "quote_distribution": {
@@ -203,7 +211,7 @@ class TestExplainEvent(unittest.TestCase):
         result = explain_event("test-uuid", conn=conn, force=True)
 
         self.assertEqual(result, "New explanation.")
-        mock_generate.assert_called_once()
+        mock_llm.generate_explanation.assert_called_once()
 
     @patch("neutral_news.explain.explain_event.get_event_explanation", return_value=None)
     @patch("neutral_news.explain.explain_event.get_event_analysis")
@@ -225,6 +233,110 @@ class TestExplainEvent(unittest.TestCase):
 
         result = explain_event("test-uuid", conn=conn)
         self.assertIsNone(result)
+
+
+class TestExplainAllEvents(unittest.TestCase):
+    """Tests for explain_event.explain_all_events() batch persistence and error isolation."""
+
+    @patch("neutral_news.explain.explain_event.get_events_needing_explanation")
+    @patch("neutral_news.explain.explain_event.explain_event")
+    def test_batches_and_commits_persistently(self, mock_explain_event, mock_get_events):
+        """explain_all_events() should process in batches of 25 and commit after each batch."""
+        from neutral_news.explain.explain_event import explain_all_events
+
+        # 60 events -> batches of 25 should yield 3 batches: 25, 25, 10
+        mock_events = [{"id": f"event-{i}", "title": f"Event {i}"} for i in range(60)]
+        mock_get_events.return_value = mock_events
+        mock_explain_event.return_value = "Mock explanation."
+
+        conn = MagicMock()
+        generated = explain_all_events(conn=conn, batch_size=25)
+
+        self.assertEqual(generated, 60)
+        self.assertEqual(mock_explain_event.call_count, 60)
+        # conn.commit() must be called for each of the 3 batches
+        self.assertEqual(conn.commit.call_count, 3)
+
+    @patch("neutral_news.explain.explain_event.get_events_needing_explanation")
+    @patch("neutral_news.explain.explain_event.explain_event")
+    def test_savepoint_isolates_single_event_failure(self, mock_explain_event, mock_get_events):
+        """A single event error should not roll back the entire batch or prevent batch commit."""
+        from neutral_news.explain.explain_event import explain_all_events
+
+        mock_events = [
+            {"id": "ev-1", "title": "Event 1"},
+            {"id": "ev-2", "title": "Event 2"},
+            {"id": "ev-3", "title": "Event 3"},
+        ]
+        mock_get_events.return_value = mock_events
+
+        # Event 2 raises an exception
+        def side_effect(event_id, **kwargs):
+            if event_id == "ev-2":
+                raise RuntimeError("LLM rate limit or connection dropped")
+            return "Generated explanation."
+
+        mock_explain_event.side_effect = side_effect
+
+        conn = MagicMock()
+        generated = explain_all_events(conn=conn, batch_size=25)
+
+        # 2 events succeeded, 1 failed
+        self.assertEqual(generated, 2)
+        # conn.transaction() context manager was used to isolate each event
+        self.assertEqual(conn.transaction.call_count, 3)
+        # conn.commit() was still executed to persist the successful ones in the batch
+        conn.commit.assert_called_once()
+
+    @patch("neutral_news.explain.explain_event.get_events_needing_explanation")
+    @patch("neutral_news.explain.explain_event.explain_event")
+    def test_respects_limit(self, mock_explain_event, mock_get_events):
+        """explain_all_events() should stop once limit is reached."""
+        from neutral_news.explain.explain_event import explain_all_events
+
+        mock_events = [{"id": f"event-{i}", "title": f"Event {i}"} for i in range(50)]
+        mock_get_events.return_value = mock_events
+        mock_explain_event.return_value = "Mock explanation."
+
+        conn = MagicMock()
+        generated = explain_all_events(conn=conn, limit=10, batch_size=25)
+
+        self.assertEqual(generated, 10)
+        self.assertEqual(mock_explain_event.call_count, 10)
+        conn.commit.assert_called_once()
+
+
+class TestGetEventsNeedingExplanation(unittest.TestCase):
+    """Tests for db.articles.get_events_needing_explanation query helper."""
+
+    def test_query_filtering_and_parameters(self):
+        from neutral_news.db.articles import get_events_needing_explanation
+
+        conn = MagicMock()
+        cursor = MagicMock()
+        conn.cursor.return_value.__enter__.return_value = cursor
+        cursor.fetchall.return_value = [
+            ("uuid-1", "Title 1", 3, "2026-10-12"),
+            ("uuid-2", "Title 2", 2, "2026-10-12"),
+        ]
+
+        # 1. Unforced with limit
+        results = get_events_needing_explanation(conn=conn, force=False, limit=10, min_sources=2)
+        self.assertEqual(len(results), 2)
+        self.assertEqual(results[0]["id"], "uuid-1")
+        self.assertEqual(results[0]["source_count"], 3)
+
+        executed_sql, params = cursor.execute.call_args[0]
+        self.assertIn("WHERE ee.event_id IS NULL", executed_sql)
+        self.assertIn("LIMIT %s", executed_sql)
+        self.assertEqual(params, (2, 10))
+
+        # 2. Forced without limit
+        get_events_needing_explanation(conn=conn, force=True, min_sources=3)
+        executed_sql, params = cursor.execute.call_args[0]
+        self.assertNotIn("WHERE ee.event_id IS NULL", executed_sql)
+        self.assertNotIn("LIMIT %s", executed_sql)
+        self.assertEqual(params, (3,))
 
 
 if __name__ == "__main__":

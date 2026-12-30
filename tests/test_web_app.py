@@ -47,6 +47,13 @@ class TestWebAPI(unittest.TestCase):
         self.assertIn("counts", data)
         self.assertIn("articles", data["counts"])
         self.assertIn("events", data["counts"])
+        self.assertIn("quote_progress", data)
+        self.assertIn("completed", data["quote_progress"])
+        self.assertIn("entity_progress", data)
+        self.assertIn("completed", data["entity_progress"])
+        self.assertIn("explanation_progress", data)
+        self.assertIn("completed", data["explanation_progress"])
+        self.assertIn("analysis_progress", data)
 
     def test_api_debug_targets(self):
         response = self.client.get("/api/debug/targets")

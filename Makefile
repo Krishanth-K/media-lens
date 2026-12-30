@@ -43,8 +43,8 @@ help:
 	@echo "    THRESHOLD=0.40      HAC distance threshold (default: 0.40)"
 	@echo "    OUT=file.html       Output filename for viz   (default: embeddings_map.html)"
 	@echo "  make viz-dash [N]   - Interactive live Dash app for threshold tuning"
-	@echo "  make explain        - Generate LLM explanations for all eligible multi-source events"
-	@echo "  make explain-force  - Regenerate LLM explanations even for already-explained events"
+	@echo "  make explain [N]    - Generate LLM explanations for all eligible multi-source events (batches of 25)"
+	@echo "  make explain-force [N] - Regenerate LLM explanations even for already-explained events"
 	@echo "  make serve          - Start Media Lens web UI server on http://localhost:8000"
 	@echo "  make ui             - Alias for make serve"
 
@@ -148,12 +148,12 @@ viz-dash:
 		--dash
 
 explain:
-	@echo "Generating LLM explanations for all eligible multi-source events..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event
+	@echo "Generating LLM explanations for all eligible multi-source events$(if $(LIMIT), (limit=$(LIMIT)),)..."
+	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event $(if $(LIMIT),--limit $(LIMIT),)
 
 explain-force:
-	@echo "Regenerating LLM explanations (force mode)..."
-	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event --force
+	@echo "Regenerating LLM explanations (force mode)$(if $(LIMIT), (limit=$(LIMIT)),)..."
+	PYTHONPATH=$(SRC) python3 -m neutral_news.explain.explain_event --force $(if $(LIMIT),--limit $(LIMIT),)
 
 serve:
 	@echo "Starting Media Lens web UI server on http://localhost:8000..."

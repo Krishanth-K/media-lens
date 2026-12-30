@@ -641,6 +641,69 @@ def get_all_events(conn=None, db_url: str = DATABASE_URL) -> list[dict]:
         return _execute(connection)
 
 
+def get_events_needing_explanation(
+    conn=None,
+    force: bool = False,
+    min_sources: int = 2,
+    limit: int | None = None,
+    db_url: str = DATABASE_URL,
+) -> list[dict]:
+    """Fetch events eligible for explanation generation.
+
+    An event is eligible if it has at least `min_sources` distinct news sources.
+    If `force` is False, only events that do not yet have an explanation in
+    `event_explanations` are returned.
+
+    Args:
+        conn: Optional active psycopg connection.
+        force: If True, include events that already have an explanation.
+        min_sources: Minimum distinct source count (default: 2).
+        limit: Optional maximum number of events to return.
+        db_url: Database URL used if conn is None.
+
+    Returns:
+        List of dicts with event id, title, and source_count.
+    """
+    where_clause = "" if force else "WHERE ee.event_id IS NULL"
+    limit_clause = "LIMIT %s" if limit is not None else ""
+
+    query = f"""
+        SELECT e.id, e.title, COUNT(DISTINCT a.source_name) AS source_count, e.created_at
+        FROM events e
+        JOIN event_articles ea ON ea.event_id = e.id
+        JOIN articles a ON a.id = ea.article_id
+        LEFT JOIN event_explanations ee ON ee.event_id = e.id
+        {where_clause}
+        GROUP BY e.id, e.title, e.created_at
+        HAVING COUNT(DISTINCT a.source_name) >= %s
+        ORDER BY e.created_at DESC
+        {limit_clause};
+    """
+
+    params = [min_sources]
+    if limit is not None:
+        params.append(limit)
+
+    def _execute(connection) -> list[dict]:
+        with connection.cursor() as cur:
+            cur.execute(query, tuple(params))
+            rows = cur.fetchall()
+            return [
+                {
+                    "id": str(r[0]),
+                    "title": r[1],
+                    "source_count": r[2],
+                    "created_at": r[3],
+                }
+                for r in rows
+            ]
+
+    if conn:
+        return _execute(conn)
+    with psycopg.connect(db_url) as connection:
+        return _execute(connection)
+
+
 def upsert_event_analysis(
     event_id: str,
     quote_distribution: dict,
