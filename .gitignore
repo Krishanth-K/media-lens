@@ -1,9 +1,22 @@
-**/__pycache__/**
-embeddings_map.html
+# Python
+__pycache__/
+.python-version
+pyrightconfig.json
+
+# Secrets and data
 .env
 .env.*
 *.dump
 *.sql
 data/
-.python-version
-brag-output/
+
+# Generated output
+embeddings_map.html
+brag-output*/
+scripts/grid_search_results.csv
+
+# Local notes and finished one-off scripts
+docs/next.png
+docs/data_flow_mermaid.json
+docs/analysis_clarification.md
+scripts/migrate_embeddings_768.py

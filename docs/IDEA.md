@@ -557,4 +557,4 @@ This model requires *task_prefixes* for each usecase. (search_document for docum
 
 ## Clustering method
 
-read  [./docs/clustering.md](notes)  for more info on choosing this method.
+read  [clustering.md](clustering.md)  for more info on choosing this method.

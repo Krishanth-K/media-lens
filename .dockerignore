@@ -10,8 +10,6 @@ docs
 tests
 scripts
 embeddings_map.html
-IDEA.md
-TODO.md
 README.md
 Makefile
 docker-compose.yml

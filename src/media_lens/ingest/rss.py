@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import feedparser
 import httpx
 
-# V1 Outlets as specified in IDEA.md
+# V1 Outlets as specified in docs/IDEA.md
 THE_HINDU_RSS_URL = "https://www.thehindu.com/news/national/feeder/default.rss"
 INDIAN_EXPRESS_RSS_URL = "https://indianexpress.com/section/india/feed/"
 TIMES_OF_INDIA_RSS_URL = "https://timesofindia.indiatimes.com/rssfeeds/-2128936835.cms"

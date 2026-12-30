@@ -31,7 +31,7 @@ V1 is a deliberately narrow end-to-end pipeline — demoable and honest, not wid
 | Explanation | LLM narrates pre-computed structured evidence — not a raw LLM call |
 | Frontend | Side-by-side comparison view + evidence panel |
 
-Everything beyond this scope is documented in [`IDEA.md`](IDEA.md) as the long-term roadmap.
+Everything beyond this scope is documented in [`docs/IDEA.md`](docs/IDEA.md) as the long-term roadmap.
 
 ---
 
@@ -57,8 +57,8 @@ Everything beyond this scope is documented in [`IDEA.md`](IDEA.md) as the long-t
 | Document | Description |
 |---|---|
 | [`docs/data_flow.md`](docs/data_flow.md) | Full system data flow with Mermaid diagram and data movement table |
-| [`IDEA.md`](IDEA.md) | Long-term vision, all analysis dimensions, technical challenges |
-| [`TODO.md`](TODO.md) | Phase-by-phase task breakdown, open decisions, dependency graph |
+| [`docs/IDEA.md`](docs/IDEA.md) | Long-term vision, all analysis dimensions, technical challenges |
+| [`docs/TODO.md`](docs/TODO.md) | Phase-by-phase task breakdown, open decisions, dependency graph |
 | [`docs/hosting_and_security.md`](docs/hosting_and_security.md) | Production hosting architecture, security hardening, DB lockdown, and Cloudflare setup |
 
 ---
@@ -156,15 +156,13 @@ media-lens/
 │           └── embedder.py     # Embedding generation + pgvector storage
 │
 ├── docs/
+│   ├── IDEA.md                 # Long-term vision & roadmap
+│   ├── TODO.md                 # Phase-by-phase task tracker
 │   ├── data_flow.md            # System data flow documentation
 │   ├── data_flow_diagram.png   # Visual data flow diagram
 │   └── architecture_diagram.png
 │
-├── Makefile                    # All dev commands
-├── IDEA.md                     # Long-term vision & roadmap
-├── TODO.md                     # Phase-by-phase task tracker
-├── pyrightconfig.json
-└── .python-version
+└── Makefile                    # All dev commands
 ```
 
 ---
